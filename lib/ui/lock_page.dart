@@ -110,7 +110,9 @@ class _LockPageState extends State<LockPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    FlIcon(FluentIcons.lock_closed_24_regular, size: 32, color: Fl.brand),
+                    Center(
+                        child: FlIcon(FluentIcons.lock_closed_24_regular,
+                            size: 32, color: Fl.brandFg)),
                     SizedBox(height: 12),
                     Text('ロックされています',
                         textAlign: TextAlign.center, style: FlText.subtitle1),
