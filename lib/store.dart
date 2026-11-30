@@ -9,6 +9,7 @@ import 'kv.dart';
 import 'models.dart';
 import 'sticky.dart';
 import 'sharing.dart';
+import 'tz.dart';
 
 /// ログイン中の保存先（Firestore など）。ストアの変更を1件ずつ送る
 abstract class RemoteSink {
@@ -287,7 +288,22 @@ class AppStore extends ChangeNotifier {
           for (final k in const ['timed', 'allDay', 'deadline'])
             k: defaultReminder(k),
         },
+        // 朝のまとめ（通知サーバーが、この時刻に今日の予定と締め切りを送る）
+        'digest': {'on': digestOn, 'min': digestMin},
+        // 通知サーバーが時刻を合わせるためのタイムゾーン
+        if (deviceTimeZone().isNotEmpty) 'tz': deviceTimeZone(),
       };
+
+  // ---- 朝のまとめ（アプリを閉じていても届く通知） ----
+
+  bool get digestOn => uiValue('digest.on') == '1';
+  int get digestMin => int.tryParse(uiValue('digest.min') ?? '') ?? 7 * 60;
+
+  void setDigest({bool? on, int? min}) {
+    if (on != null) setUiValue('digest.on', on ? '1' : '');
+    if (min != null) setUiValue('digest.min', '$min');
+    _settingsChanged();
+  }
 
   void _settingsChanged() {
     _remote?.putSettings(syncedSettings);
@@ -314,6 +330,11 @@ class AppStore extends ChangeNotifier {
         ];
         if (list.isNotEmpty) _prefs.setString('periods', jsonEncode(j['periods']));
       } catch (_) {}
+    }
+    if (j['digest'] is Map) {
+      final g = j['digest'] as Map;
+      if (g['on'] is bool) setUiValue('digest.on', g['on'] == true ? '1' : '');
+      if (g['min'] is num) setUiValue('digest.min', '${(g['min'] as num).toInt()}');
     }
     if (j['remind'] is Map) {
       final m = j['remind'] as Map;

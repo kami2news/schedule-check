@@ -21,7 +21,15 @@ export function windowStart(lastRun, now, catchUpMs = 10 * 60 * 1000) {
   return typeof lastRun === 'number' && lastRun > floor ? lastRun : floor;
 }
 
-/** 送る中身（Service Worker の push-sw.js が読む） */
-export function payloadOf(item, url) {
-  return JSON.stringify({ title: item.t || '通知', body: item.b || '', tag: item.k, url });
+/**
+ * 送る中身（Service Worker の push-sw.js が読む）。
+ * [act] があれば、通知のボタン（actions）と、押されたときの送り先・合言葉を付ける
+ */
+export function payloadOf(item, url, act) {
+  const p = { title: item.t || '通知', body: item.b || '', tag: item.k, url };
+  if (act && act.actions && act.actions.length) {
+    p.actions = act.actions;
+    p.act = { endpoint: act.endpoint, token: act.token };
+  }
+  return JSON.stringify(p);
 }

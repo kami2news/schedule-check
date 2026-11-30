@@ -182,6 +182,30 @@ class SettingsPage extends StatelessWidget {
         def('timed', '時刻のある予定', false),
         def('allDay', '終日の予定', true),
         def('deadline', '締め切り（時刻なし）', true),
+        SizedBox(height: 8),
+        // 朝のまとめ（通知サーバーが送る。アプリを閉じていても届く）
+        FlSwitchTile(
+          key: ValueKey('digest-on'),
+          title: '朝のまとめを受け取る',
+          subtitle: acc.signedIn
+              ? '毎朝、今日の予定と締め切りをまとめて通知します（何もない日は送りません）。「この端末で受け取る」にした端末に届きます。'
+              : 'ログインして「この端末で受け取る」にすると使えます。',
+          value: store.digestOn,
+          onChanged: (v) => store.setDigest(on: v),
+        ),
+        if (store.digestOn)
+          FlField(
+            label: '朝のまとめの時刻',
+            child: FlPickerField(
+              key: ValueKey('digest-time'),
+              icon: FluentIcons.clock_24_regular,
+              text: fmtMin(store.digestMin),
+              onTap: () async {
+                final m = await showFlTimeList(context, store.digestMin, title: '朝のまとめの時刻');
+                if (m != null) store.setDigest(min: m);
+              },
+            ),
+          ),
         divider(),
 
         // ---- 予定の共有 ----

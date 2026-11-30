@@ -18,15 +18,36 @@ self.addEventListener('push', (event) => {
       tag: d.tag || undefined,
       icon: 'icons/Icon-192.png',
       badge: 'icons/Icon-192.png',
-      data: { url: d.url || './' },
+      // 「完了にする」「10分後に再通知」（ボタンを出せない端末では出ない。iPhone など）
+      actions: Array.isArray(d.actions) ? d.actions.slice(0, 2) : [],
+      data: { url: d.url || './', act: d.act || null },
     }),
   );
 });
 
-// 通知を押したら、開いているアプリを前に出す（なければ開く）
+// 通知を押したら、開いているアプリを前に出す（なければ開く）。
+// ボタン（完了にする・10分後に再通知）なら、アプリを開かずにサーバーへ伝える
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || './';
+  const data = event.notification.data || {};
+  if (event.action && data.act && data.act.endpoint) {
+    event.waitUntil(
+      fetch(data.act.endpoint, {
+        method: 'POST',
+        // text/plain にすると、事前確認（CORS の OPTIONS）なしで送れる
+        headers: { 'content-type': 'text/plain' },
+        body: JSON.stringify({ token: data.act.token, action: event.action }),
+      }).catch(() =>
+        self.registration.showNotification('操作できませんでした', {
+          body: 'アプリを開いて操作してください',
+          icon: 'icons/Icon-192.png',
+          data: { url: data.url || './' },
+        }),
+      ),
+    );
+    return;
+  }
+  const url = data.url || './';
   event.waitUntil(
     (async () => {
       const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
