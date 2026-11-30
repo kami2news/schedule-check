@@ -776,15 +776,27 @@ void main() {
     final a = await tester.startGesture(c - Offset(0, 40), kind: PointerDeviceKind.touch);
     final b = await tester.startGesture(c + Offset(0, 40), pointer: 7, kind: PointerDeviceKind.touch);
     await tester.pump();
+    // 2 本の指が横にも大きく動く（1 本指ならスライドで次の日になる動き）
     for (var i = 0; i < 8; i++) {
-      await a.moveBy(Offset(0, -10));
-      await b.moveBy(Offset(0, 10));
+      await a.moveBy(Offset(-25, -10));
+      await b.moveBy(Offset(-25, 10));
       await tester.pump();
     }
+    // 拡大縮小の目印が出ている
+    expect(find.byKey(ValueKey('zoom-badge')), findsOneWidget);
+    expect(find.textContaining('時間の拡大'), findsOneWidget);
+    // 1 本離しても、残った指で日付は動かない
     await a.up();
+    for (var i = 0; i < 6; i++) {
+      await b.moveBy(Offset(-40, -60));
+      await tester.pump();
+    }
     await b.up();
     await tester.pumpAndSettle();
     expect(timeGridHourHeight, greaterThan(h0 * 1.5));
+    // 日付は今日のまま
+    final today = dateOnly(DateTime.now());
+    expect(find.textContaining('${today.month}/${today.day}（'), findsOneWidget);
     expect(double.parse(store.uiValue('zoom')!), greaterThan(1.5));
     expect(tester.takeException(), isNull);
   });

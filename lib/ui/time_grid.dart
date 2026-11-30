@@ -168,9 +168,34 @@ class _TimeGridState extends State<TimeGrid>
   void _saveZoom() =>
       StoreScope.read(context).setUiValue('zoom', timeGridZoom.value.toStringAsFixed(2));
 
+  /// 2 本目の指が触れてから、すべての指が離れるまで。この間は「拡大縮小」だけを行い、
+  /// 日付を動かす操作（横のスライド・縦に続けたスクロールで日をまたぐ・週の端の引っ張り）は受け付けない
+  bool _pinchActive = false;
+
+  /// 拡大縮小の目印（「時間の拡大 ×1.5」）を出しているか
+  final ValueNotifier<bool> _zoomBadge = ValueNotifier(false);
+  Timer? _badgeTimer;
+
+  void _flashBadge() {
+    _zoomBadge.value = true;
+    _badgeTimer?.cancel();
+    _badgeTimer = Timer(const Duration(milliseconds: 900), () {
+      if (!_pinchActive) _zoomBadge.value = false;
+    });
+  }
+
   void _onTouchDown(PointerDownEvent e) {
     if (e.kind != PointerDeviceKind.touch) return;
     _touches[e.pointer] = e.localPosition;
+    if (_touches.length == 2 && !_pinchActive) {
+      // 1 本指で横にずらしかけていたら元の位置へ戻し、拡大縮小に切り替える
+      _anim.stop();
+      _idle?.cancel();
+      if (_pan.value != 0) _settleTo(0);
+      setState(() => _pinchActive = true);
+      _zoomBadge.value = true;
+      HapticFeedback.selectionClick();
+    }
     if (_touches.length == 2) {
       final ps = _touches.values.toList();
       _pinch = (
@@ -198,6 +223,11 @@ class _TimeGridState extends State<TimeGrid>
       _pinch = null;
       _saveZoom();
     }
+    // 最後の指が離れるまでは拡大縮小のまま（残った 1 本の指で日付が動かないように）
+    if (_pinchActive && _touches.isEmpty) {
+      setState(() => _pinchActive = false);
+      _flashBadge();
+    }
   }
 
   /// PC: トラックパッドのピンチ（Web では拡大の合図）と Ctrl+ホイール
@@ -214,6 +244,7 @@ class _TimeGridState extends State<TimeGrid>
     final f = factor;
     GestureBinding.instance.pointerSignalResolver.register(e, (_) {
       _zoomTo(timeGridZoom.value * f, e.localPosition.dy);
+      _flashBadge();
       _saveTimer?.cancel();
       _saveTimer = Timer(const Duration(milliseconds: 400), _saveZoom);
     });
@@ -364,7 +395,7 @@ class _TimeGridState extends State<TimeGrid>
   /// 日表示: 画面の真ん中がどの日にあるかで、選択中の日を切り替える
   /// （下へ引っ張って次の日が半分を超えたら、次の日になる）
   void _onDayScroll() {
-    if (!_scroll.hasClients || _zooming) return;
+    if (!_scroll.hasClients || _zooming || _pinchActive) return;
     final pos = _scroll.position;
     final center = pos.pixels + pos.viewportDimension / 2;
     final idx = (center / _dayH).floor();
@@ -407,7 +438,7 @@ class _TimeGridState extends State<TimeGrid>
   bool _edgeDone = false;
 
   bool _onHorizontalEdge(ScrollNotification n) {
-    if (n.metrics.axis != Axis.horizontal) return false;
+    if (n.metrics.axis != Axis.horizontal || _pinchActive) return false;
     if (n is ScrollStartNotification) {
       _edgePull = 0;
       _edgeDone = false;
@@ -432,6 +463,8 @@ class _TimeGridState extends State<TimeGrid>
   void dispose() {
     _scroll.removeListener(_onDayScroll);
     _saveTimer?.cancel();
+    _badgeTimer?.cancel();
+    _zoomBadge.dispose();
     _scroll.dispose();
     _hScroll.dispose();
     _idle?.cancel();
@@ -1121,7 +1154,8 @@ class _TimeGridState extends State<TimeGrid>
           Divider(height: 1),
           Expanded(
             // 2 本指で縦に広げる・狭めると、時間の欄が拡大・縮小する
-            child: Listener(
+            child: Stack(children: [
+              Positioned.fill(child: Listener(
               key: ValueKey('time-zoom'),
               onPointerDown: _onTouchDown,
               onPointerMove: _onTouchMove,
@@ -1132,6 +1166,7 @@ class _TimeGridState extends State<TimeGrid>
                 // 前後の日（週）を縦に続けて並べ、スクロールだけで日をまたげるようにする
                 ? ListView.builder(
                     controller: _scroll,
+                    physics: _pinchActive ? NeverScrollableScrollPhysics() : null,
                     itemExtent: _dayH,
                     itemCount: 2 * _span + 1,
                     // 1段下がるごとに stride 日ずつずれる。各列はそのまま自分の翌日へ続く
@@ -1141,9 +1176,27 @@ class _TimeGridState extends State<TimeGrid>
                   )
                 : SingleChildScrollView(
                     controller: _scroll,
+                    physics: _pinchActive ? NeverScrollableScrollPhysics() : null,
                     child: _slab(context, days.first, today),
                   ),
-            ),
+              )),
+              // 拡大縮小していることがわかる目印（日付の移動とは別の操作だと見分けられるように）
+              Positioned(
+                top: 8,
+                left: 0,
+                right: 0,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _zoomBadge,
+                    builder: (context, on, _) => AnimatedOpacity(
+                      opacity: on ? 1 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      child: Center(child: _ZoomBadge(zoom: timeGridZoom)),
+                    ),
+                  ),
+                ),
+              ),
+            ]),
           ),
         ],
       );
@@ -1160,8 +1213,16 @@ class _TimeGridState extends State<TimeGrid>
               _anim.stop();
               _idle?.cancel();
             },
-            onHorizontalDragUpdate: (d) => _move(-d.delta.dx / _colW),
-            onHorizontalDragEnd: (d) => _release(d.primaryVelocity ?? 0),
+            onHorizontalDragUpdate: (d) {
+              if (!_pinchActive) _move(-d.delta.dx / _colW);
+            },
+            onHorizontalDragEnd: (d) {
+              if (_pinchActive) {
+                _settleTo(0);
+              } else {
+                _release(d.primaryVelocity ?? 0);
+              }
+            },
             child: content(_stride, cs.maxHeight),
           ),
         );
@@ -1191,10 +1252,40 @@ class _TimeGridState extends State<TimeGrid>
           child: SingleChildScrollView(
             controller: _hScroll,
             scrollDirection: Axis.horizontal,
+            physics: _pinchActive ? NeverScrollableScrollPhysics() : null,
             child: SizedBox(width: width, child: content(0, cs.maxHeight)),
           ),
         ),
       );
     });
+  }
+}
+
+/// 拡大縮小中に出す目印: 「⇕ 時間の拡大 ×1.5」
+class _ZoomBadge extends StatelessWidget {
+  const _ZoomBadge({required this.zoom});
+  final ValueNotifier<double> zoom;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: zoom,
+      builder: (context, z, _) => Container(
+        key: ValueKey('zoom-badge'),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: Fl.bg1,
+          borderRadius: BorderRadius.circular(Fl.r8),
+          border: Border.all(color: Fl.brandFg),
+          boxShadow: Fl.shadow8,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          FlIcon(FluentIcons.arrow_autofit_height_24_regular, size: 16, color: Fl.brandFg),
+          SizedBox(width: 6),
+          Text('時間の拡大 ×${z.toStringAsFixed(1)}',
+              style: FlText.body1Strong.copyWith(color: Fl.brandFg)),
+        ]),
+      ),
+    );
   }
 }
