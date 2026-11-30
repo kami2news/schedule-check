@@ -719,6 +719,41 @@ void main() {
     await tester.pumpWidget(SizedBox());
     await tester.pumpWidget(ScheduleApp(store: store));
     await tester.pumpAndSettle();
-    expect(find.text('週'), findsOneWidget);
+    expect(
+        find.byWidgetPredicate((w) =>
+            w is SingleChildScrollView && w.scrollDirection == Axis.horizontal),
+        findsOneWidget);
+  });
+
+  testWidgets('スマホ: 1日表示は列の見出しを省き、終日の欄は「N件」にたたむ。長押しでなぞって予定を作る', (tester) async {
+    final store = await _storeWithSamples();
+    store.setUiValue('view', 'day');
+    final today = dateOnly(DateTime.now());
+    store.upsertTask(TaskItem(id: 'x1', title: '期限A', due: today));
+    store.upsertTask(TaskItem(id: 'x2', title: '期限B', due: today));
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ScheduleApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('allday-folded')), findsOneWidget);
+    expect(find.text('期限A'), findsNothing);
+    await tester.tap(find.textContaining('終日の予定・期限'));
+    await tester.pumpAndSettle();
+    expect(find.text('期限A'), findsOneWidget);
+    // 今日を表示しているあいだは「今日」ボタンを出さない
+    expect(find.widgetWithText(OutlinedButton, '今日'), findsNothing);
+
+    // 長押ししたまま下へなぞる → 離すと、その長さで編集画面
+    final grid = find.byType(TimeGrid);
+    final center = tester.getCenter(grid);
+    final g = await tester.startGesture(center);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(ValueKey('press-preview')), findsOneWidget);
+    await g.moveBy(Offset(0, timeGridHourHeight * 2));
+    await tester.pump();
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(find.text('保存'), findsWidgets);
   });
 }
