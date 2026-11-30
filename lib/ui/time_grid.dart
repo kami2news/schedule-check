@@ -909,8 +909,11 @@ class _TimeGridState extends State<TimeGrid>
                           SizedBox(
                             width: colW,
                             child: () {
-                              final k = c.eventsOn(store, d).where((e) => e.allDay).length +
-                                  c.tasksOn(store, d).length;
+                              final titles = [
+                                for (final e in c.eventsOn(store, d).where((e) => e.allDay)) e.title,
+                                for (final t in c.tasksOn(store, d)) t.title,
+                              ];
+                              final k = titles.length;
                               if (k == 0) return SizedBox(height: 28);
                               return Padding(
                                 padding: EdgeInsets.symmetric(horizontal: 2),
@@ -928,12 +931,19 @@ class _TimeGridState extends State<TimeGrid>
                                     child: Row(children: [
                                       Expanded(
                                         child: Text(
-                                          _n == 1 ? '終日の予定・期限 $k件' : '$k件',
+                                          // 1 日表示では中身の題名を並べる（何があるか一目でわかるように）
+                                          _n == 1 ? titles.join('・') : '$k件',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: FlText.caption1,
                                         ),
                                       ),
+                                      if (_n == 1)
+                                        Padding(
+                                          padding: EdgeInsets.only(left: 6, right: 2),
+                                          child: Text('$k件',
+                                              style: FlText.caption1.copyWith(color: Fl.fg2)),
+                                        ),
                                       FlIcon(FluentIcons.chevron_down_24_regular,
                                           size: 12, color: Fl.fg2),
                                     ]),

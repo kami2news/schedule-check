@@ -95,6 +95,9 @@ class _StickyBar extends StatelessWidget {
           child: Row(
             children: [
               FlIcon(FluentIcons.note_16_regular, size: 16, color: Fl.fg2),
+              SizedBox(width: 6),
+              // 何のバーかわかるよう「付箋」と書く
+              Text('付箋', style: FlText.caption1.copyWith(color: Fl.fg2)),
               SizedBox(width: 8),
               Expanded(
                 child: Text(note.heading,
@@ -103,7 +106,7 @@ class _StickyBar extends StatelessWidget {
               if (rows.isNotEmpty)
                 Padding(
                   padding: EdgeInsets.only(left: 6),
-                  child: Text(n == 0 ? '重なりなし' : '重なり$n',
+                  child: Text(n == 0 ? '予定と重ならない' : '予定と$n件重なる',
                       style: FlText.caption1.copyWith(color: n == 0 ? Fl.success : Fl.danger)),
                 ),
               SizedBox(width: 6),
@@ -248,7 +251,7 @@ class StickyCard extends StatelessWidget {
                       if (rows.isNotEmpty && note.collapsed)
                         Padding(
                           padding: EdgeInsets.only(left: 4),
-                          child: Text(n == 0 ? '重なりなし' : '重なり$n',
+                          child: Text(n == 0 ? '予定と重ならない' : '予定と$n件重なる',
                               style: FlText.caption1
                                   .copyWith(color: n == 0 ? Fl.success : Fl.danger)),
                         ),

@@ -52,7 +52,7 @@ void main() {
     // たたむと見出しと重なりの数だけ
     await tester.tap(find.byTooltip('たたむ'));
     await tester.pumpAndSettle();
-    expect(find.text('重なり1'), findsOneWidget);
+    expect(find.text('予定と1件重なる'), findsOneWidget);
     expect(find.textContaining('飲み会'), findsNothing);
 
     // 再読み込みしても残る（この端末に保存）

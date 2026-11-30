@@ -702,9 +702,7 @@ void main() {
 
     await tester.pumpWidget(ScheduleApp(store: store));
     await tester.pumpAndSettle();
-    // 狭い画面の表示形式は、見出しの日付を押して出る欄から選ぶ
-    await tester.tap(find.byKey(ValueKey('date-sheet')));
-    await tester.pumpAndSettle();
+    // 狭い画面の表示形式は、見出しの下に常に出ている
     await tester.tap(find.descendant(
         of: find.byKey(ValueKey('view-chips')), matching: find.text('週')));
     await tester.pumpAndSettle();
@@ -738,7 +736,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey('allday-folded')), findsOneWidget);
     expect(find.text('期限A'), findsNothing);
-    await tester.tap(find.textContaining('終日の予定・期限'));
+    // たたんだ欄には中身の題名が並ぶ
+    expect(find.textContaining('期限A・期限B'), findsOneWidget);
+    await tester.tap(find.textContaining('期限A・期限B'));
     await tester.pumpAndSettle();
     expect(find.text('期限A'), findsOneWidget);
     // 今日を表示しているあいだは「今日」ボタンを出さない

@@ -50,12 +50,16 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
-  /// 狭い画面の表示形式（見出しを押して出る欄のいちばん上）: 日・2日・3日・週・月
+  /// 狭い画面で、表示形式の切り替えを見出しの下に常に出すか
+  /// （高さの低い画面＝折りたたみ端末のカバー画面などでは、見出しを押して出る欄の中に入れる）
+  bool _barVisible(BuildContext context) => MediaQuery.sizeOf(context).height >= 520;
+
+  /// 狭い画面の表示形式: 日・2日・3日・週・月
   Widget _viewChips(CalendarController c) {
     final current = c.view == CalView.day ? 'd${c.dayCount}' : c.view.name;
     return Padding(
       key: ValueKey('view-chips'),
-      padding: EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
       child: Row(
         children: [
           for (final (v, label) in [
@@ -201,11 +205,20 @@ class _CalendarPageState extends State<CalendarPage> {
             key: ValueKey('date-sheet'),
             borderRadius: BorderRadius.circular(Fl.r4),
             onTap: () => setState(() => _showMini = !_showMini),
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+            // 押せることがわかるよう、枠の付いたボタンの形にする（カレンダーのアイコン + 日付 + ▼）
+            child: Container(
+              height: Fl.target,
+              padding: EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: _showMini ? Fl.brandTint : Fl.bg1,
+                borderRadius: BorderRadius.circular(Fl.r4),
+                border: Border.all(color: _showMini ? Fl.brandFg : Fl.stroke1),
+              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  FlIcon(FluentIcons.calendar_ltr_24_regular, size: 16, color: Fl.brandFg),
+                  SizedBox(width: 6),
                   Flexible(
                     child: Text(titleText,
                         style: titleStyle, overflow: TextOverflow.ellipsis),
@@ -385,6 +398,7 @@ class _CalendarPageState extends State<CalendarPage> {
         return Column(
           children: [
             _header(context, c),
+            if (widget.compact && _barVisible(context)) _viewChips(c),
             // ほかの人の予定を仮に置いて比べているとき
             CompareBanner(),
             Divider(height: 1),
@@ -423,7 +437,7 @@ class _CalendarPageState extends State<CalendarPage> {
                             child: Column(
                               children: [
                                 SizedBox(height: 4),
-                                _viewChips(c),
+                                if (!_barVisible(context)) _viewChips(c),
                                 MiniMonth(controller: c),
                                 Divider(height: 1),
                                 SizedBox(height: 4),
