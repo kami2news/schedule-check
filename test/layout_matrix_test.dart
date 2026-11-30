@@ -83,7 +83,24 @@ Future<void> _closeTop(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// 狭い画面の「＋」メニューから選ぶ
+Future<void> _addMenu(WidgetTester tester, String label) async {
+  await tester.tap(find.byTooltip('追加'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _pickView(WidgetTester tester, String label) async {
+  // 狭い画面: 見出しの日付を押して出る欄の「日・2日・3日・週・月」
+  if (find.byTooltip('表示形式').evaluate().isEmpty) {
+    await tester.tap(find.byKey(ValueKey('date-sheet')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(
+        of: find.byKey(ValueKey('view-chips')), matching: find.text(label)));
+    await tester.pumpAndSettle();
+    return;
+  }
   await tester.tap(find.byTooltip('表示形式'));
   await tester.pumpAndSettle();
   // 低い画面ではメニューがスクロールするので、見える位置まで動かしてから押す
@@ -139,9 +156,12 @@ Future<void> _tour(WidgetTester tester, Size size) async {
   }
 
   // 予定の追加（編集画面）
-  await tester.tap(
-      wide ? find.text('新しい予定') : find.byTooltip('予定を追加'));
-  await tester.pumpAndSettle();
+  if (wide) {
+    await tester.tap(find.text('新しい予定'));
+    await tester.pumpAndSettle();
+  } else {
+    await _addMenu(tester, '予定を作る');
+  }
   await _closeTop(tester);
 
   if (wide) {
@@ -156,10 +176,13 @@ Future<void> _tour(WidgetTester tester, Size size) async {
     await tester.tap(find.byTooltip('詳しく入力'));
     await tester.pumpAndSettle();
     await _closeTop(tester);
-    await tester.tap(find.text('取り込み').last);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('カレンダー').last);
     await tester.pumpAndSettle();
+    // 取り込み・付箋は「＋」のメニューから
+    await _addMenu(tester, '貼り付けて取り込む');
+    await _closeTop(tester);
+    await _addMenu(tester, '付箋を貼る');
+    await _closeTop(tester);
     // その他 → 設定
     await tester.tap(find.byTooltip('その他'));
     await tester.pumpAndSettle();
@@ -211,8 +234,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       // 編集画面を開いたまま開く・閉じる
-      await tester.tap(find.byTooltip('予定を追加'));
-      await tester.pumpAndSettle();
+      await _addMenu(tester, '予定を作る');
       tester.view.physicalSize = open;
       await tester.pumpAndSettle();
       tester.view.physicalSize = closed;

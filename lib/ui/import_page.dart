@@ -8,12 +8,19 @@ import '../sharing.dart' show ShareItem;
 import '../store.dart';
 import '../compare.dart';
 import '../sync/sharing_service.dart' show loadSharedLink;
-import 'edit_pages.dart' show showPeriodRangePicker;
+import 'edit_pages.dart' show showPeriodRangePicker, showFlDialogOrPage;
 import 'fluent.dart';
 import 'fluent_extras.dart';
 import 'widgets.dart';
 
 /// メールや連絡文を貼り付けて、日付つきの行を予定／タスク候補として取り込む画面
+/// 取り込み画面を開く（広い画面はダイアログ、狭い画面は全画面）
+Future<void> openImport(BuildContext context) => showFlDialogOrPage(
+      context,
+      title: 'メールなどから取り込む',
+      builder: (_) => ImportPage(),
+    );
+
 class ImportPage extends StatefulWidget {
   const ImportPage({super.key, this.onCompared});
 

@@ -227,8 +227,6 @@ class _HomeShellState extends State<HomeShell> {
         FluentIcons.calendar_ltr_24_filled),
     FlNavItem('To Do', FluentIcons.task_list_ltr_24_regular,
         FluentIcons.task_list_ltr_24_filled),
-    FlNavItem('取り込み', FluentIcons.clipboard_paste_24_regular,
-        FluentIcons.clipboard_paste_24_filled),
   ];
 
   @override
@@ -259,7 +257,7 @@ class _HomeShellState extends State<HomeShell> {
         store.setUiValue('dayCount', '$lastCount');
       }
     });
-    _tab = (int.tryParse(store.uiValue('tab') ?? '') ?? 0).clamp(0, 2);
+    _tab = (int.tryParse(store.uiValue('tab') ?? '') ?? 0).clamp(0, 1);
   }
 
   @override
@@ -268,13 +266,7 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
-  void _openImport() {
-    showFlDialogOrPage(
-      context,
-      title: 'メールなどから取り込む',
-      builder: (_) => ImportPage(),
-    );
-  }
+  void _openImport() => openImport(context);
 
   @override
   Widget build(BuildContext context) {
@@ -347,17 +339,8 @@ class _HomeShellState extends State<HomeShell> {
           index: _tab,
           children: [
             CalendarPage(controller: cal, compact: true),
-            ColoredBox(color: Fl.sidePane, child: TodoPanel(trailing: Row(mainAxisSize: MainAxisSize.min, children: [FlAccountButton(), FlThemeButton()]))),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-                  child: Text('取り込み', style: FlText.subtitle1),
-                ),
-                Expanded(child: ImportPage(onCompared: () => setState(() => _tab = 0))),
-              ],
-            ),
+            // アカウント・テーマ・設定はカレンダーの見出しの「…」にまとめる（To Do の見出しは To Do の操作だけ）
+            ColoredBox(color: Fl.sidePane, child: TodoPanel()),
           ],
         )),
         ]),

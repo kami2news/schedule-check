@@ -336,7 +336,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('レポート提出'), findsWidgets);
 
-    await tester.tap(find.text('取り込み').last);
+    // 下のタブはカレンダーと To Do の 2 つ。取り込みは「＋」のメニューから
+    expect(find.text('取り込み'), findsNothing);
+    await tester.tap(find.text('カレンダー').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('追加'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('貼り付けて取り込む'));
     await tester.pumpAndSettle();
     expect(find.text('解析する'), findsOneWidget);
   });
@@ -696,12 +702,11 @@ void main() {
 
     await tester.pumpWidget(ScheduleApp(store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('表示形式'));
+    // 狭い画面の表示形式は、見出しの日付を押して出る欄から選ぶ
+    await tester.tap(find.byKey(ValueKey('date-sheet')));
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-      of: find.byType(PopupMenuItem<String>),
-      matching: find.text('週'),
-    ));
+        of: find.byKey(ValueKey('view-chips')), matching: find.text('週')));
     await tester.pumpAndSettle();
     expect(
         find.byWidgetPredicate((w) =>

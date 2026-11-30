@@ -14,6 +14,7 @@ import 'edit_pages.dart';
 import 'event_peek.dart';
 import 'fluent.dart';
 import 'fluent_extras.dart';
+import 'layout.dart';
 import 'widgets.dart';
 
 /// 1時間の高さ（KM1 の TimeGrid: スマホ 64px、PC 56px）
@@ -122,6 +123,12 @@ class _TimeGridState extends State<TimeGrid>
   DateTime? _scrolledTo;
 
   bool get _isDay => widget.continuous;
+
+  /// スマホの幅で、終日の欄（終日の予定・期限）を開いているか（ふだんは「N件」の 1 行にたたむ）
+  bool _allDayOpen = false;
+
+  /// 長押しでなぞって作る予定（日・開始・終了の分）。なぞっている間だけ
+  ({DateTime day, int from, int to})? _press;
 
   /// 1段に並べる日数（日表示の「3日」なら 3）
   int get _n => widget.days.length;
@@ -702,6 +709,10 @@ class _TimeGridState extends State<TimeGrid>
     );
   }
 
+  /// 縦の位置を 15 分刻みの時刻（分）に
+  int _snap15(double dy) =>
+      math.max(0, math.min(((dy / _hourH * 60) / 15).round() * 15, 24 * 60 - 15));
+
   Widget _dayColumn(BuildContext context, DateTime day, double colW,
       List<Event> timed, bool isToday, List<TaskItem> marks) {
     final now = DateTime.now();
@@ -720,9 +731,55 @@ class _TimeGridState extends State<TimeGrid>
               final m = math.max(0, math.min(raw, 23 * 60 + 30));
               openEventEditor(context, date: day, startMin: m);
             },
+            // 長押ししたまま上下になぞって長さを決め、離すと編集画面を開く（15 分刻み）
+            onLongPressStart: (d) {
+              HapticFeedback.selectionClick();
+              final m = _snap15(d.localPosition.dy);
+              setState(() => _press = (day: day, from: m, to: math.min(m + 60, 24 * 60)));
+            },
+            onLongPressMoveUpdate: (d) {
+              final p = _press;
+              if (p == null) return;
+              final m = _snap15(d.localPosition.dy);
+              final start = (d.localPosition.dy - d.offsetFromOrigin.dy);
+              final origin = _snap15(start);
+              setState(() => _press = (
+                    day: p.day,
+                    from: math.min(origin, m),
+                    to: math.max(math.max(origin, m), math.min(origin, m) + 15),
+                  ));
+            },
+            onLongPressEnd: (_) {
+              final p = _press;
+              setState(() => _press = null);
+              if (p == null) return;
+              openEventEditor(context,
+                  date: p.day, startMin: p.from, endMin: math.min(p.to, 23 * 60 + 59));
+            },
+            onLongPressCancel: () => setState(() => _press = null),
             child: SizedBox.expand(),
           ),
         ),
+        if (_press != null && _press!.day == day)
+          Positioned(
+            key: ValueKey('press-preview'),
+            top: _press!.from / 60 * _hourH,
+            left: 1,
+            right: 3,
+            height: math.max(12, (_press!.to - _press!.from) / 60 * _hourH),
+            child: IgnorePointer(
+              child: Container(
+                padding: EdgeInsets.fromLTRB(6, 2, 4, 2),
+                decoration: BoxDecoration(
+                  color: Fl.brandTint,
+                  border: Border.all(color: Fl.brand, width: 2),
+                  borderRadius: BorderRadius.circular(Fl.r4),
+                ),
+                child: Text('${fmtMin(_press!.from)}〜${fmtMin(_press!.to % (24 * 60))}',
+                    style: FlText.caption1Strong.copyWith(color: Fl.brandFg)),
+              ),
+            ),
+          ),
         for (final p in _layoutDay(timed, day))
           Positioned(
             top: p.start / 60 * _hourH,
@@ -805,8 +862,14 @@ class _TimeGridState extends State<TimeGrid>
         final n = events[i].where((e) => e.allDay).length + tasks[i].length;
         if (n > maxAll) maxAll = n;
       }
+      final compact = !isWide(context);
+      // スマホの 1 日表示では、日付は見出しに出ているので列の見出し（曜日と日付）を省く
+      final showHeader = !(compact && _n == 1);
+      // スマホでは終日の欄を「終日・期限 N件」の 1 行にたたむ（2 件以上のとき）
+      final foldAllDay = compact && maxAll > 1 && !_allDayOpen;
       return Column(
         children: [
+          if (showHeader)
           Row(
             children: [
               SizedBox(width: _gutter),
@@ -821,7 +884,71 @@ class _TimeGridState extends State<TimeGrid>
               ),
             ],
           ),
-          if (maxAll > 0)
+          if (foldAllDay)
+            Container(
+              key: ValueKey('allday-folded'),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: Fl.stroke2)),
+              ),
+              padding: EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: _gutter,
+                    child: Padding(
+                      padding: EdgeInsets.only(right: 6),
+                      child: Text('終日',
+                          textAlign: TextAlign.right,
+                          style: FlText.caption2.copyWith(color: Fl.fg3)),
+                    ),
+                  ),
+                  Expanded(
+                    child: _panned(days.first, (colW, ds) {
+                      return Row(children: [
+                        for (final d in ds)
+                          SizedBox(
+                            width: colW,
+                            child: () {
+                              final k = c.eventsOn(store, d).where((e) => e.allDay).length +
+                                  c.tasksOn(store, d).length;
+                              if (k == 0) return SizedBox(height: 28);
+                              return Padding(
+                                padding: EdgeInsets.symmetric(horizontal: 2),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(Fl.r4),
+                                  onTap: () => setState(() => _allDayOpen = true),
+                                  child: Container(
+                                    height: 28,
+                                    padding: EdgeInsets.symmetric(horizontal: 8),
+                                    decoration: BoxDecoration(
+                                      color: Fl.bg1,
+                                      borderRadius: BorderRadius.circular(Fl.r4),
+                                      border: Border.all(color: Fl.stroke2),
+                                    ),
+                                    child: Row(children: [
+                                      Expanded(
+                                        child: Text(
+                                          _n == 1 ? '終日の予定・期限 $k件' : '$k件',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: FlText.caption1,
+                                        ),
+                                      ),
+                                      FlIcon(FluentIcons.chevron_down_24_regular,
+                                          size: 12, color: Fl.fg2),
+                                    ]),
+                                  ),
+                                ),
+                              );
+                            }(),
+                          ),
+                      ]);
+                    }),
+                  ),
+                ],
+              ),
+            )
+          else if (maxAll > 0)
             Container(
               padding: EdgeInsets.only(bottom: 2),
               decoration: BoxDecoration(
@@ -836,12 +963,27 @@ class _TimeGridState extends State<TimeGrid>
                 children: [
                   SizedBox(
                     width: _gutter,
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 4, right: 6),
-                      child: Text('終日',
-                          textAlign: TextAlign.right,
-                          style: FlText.caption2.copyWith(color: Fl.fg3)),
-                    ),
+                    child: compact && maxAll > 1
+                        // 開いているときは「終日 ▲」を押してたたむ
+                        ? InkWell(
+                            onTap: () => setState(() => _allDayOpen = false),
+                            child: Padding(
+                              padding: EdgeInsets.only(top: 4, right: 4),
+                              child: Column(children: [
+                                Text('終日',
+                                    textAlign: TextAlign.right,
+                                    style: FlText.caption2.copyWith(color: Fl.fg3)),
+                                FlIcon(FluentIcons.chevron_up_24_regular,
+                                    size: 12, color: Fl.fg3),
+                              ]),
+                            ),
+                          )
+                        : Padding(
+                            padding: EdgeInsets.only(top: 4, right: 6),
+                            child: Text('終日',
+                                textAlign: TextAlign.right,
+                                style: FlText.caption2.copyWith(color: Fl.fg3)),
+                          ),
                   ),
                   Expanded(
                     child: _panned(days.first, (colW, ds) {

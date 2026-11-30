@@ -61,13 +61,14 @@ Future<void> showFlDialogOrPage(
 /// 予定の追加（[event] が null）または編集
 /// [occurrence] は、毎週の予定をカレンダー上のどの回から開いたか
 Future<void> openEventEditor(BuildContext context,
-    {Event? event, DateTime? date, int? startMin, DateTime? occurrence}) {
+    {Event? event, DateTime? date, int? startMin, int? endMin, DateTime? occurrence}) {
   return _openEditor(
       context,
       EventEditPage(
           event: event,
           initialDate: date,
           initialStartMin: startMin,
+          initialEndMin: endMin,
           occurrence: occurrence));
 }
 
@@ -240,7 +241,11 @@ class EventEditPage extends StatefulWidget {
       this.event,
       this.initialDate,
       this.initialStartMin,
+      this.initialEndMin,
       this.occurrence});
+
+  /// 時間グリッドを長押しでなぞって決めた終了時刻（分）
+  final int? initialEndMin;
 
   final Event? event;
   final DateTime? initialDate;
@@ -308,7 +313,7 @@ class _EventEditPageState extends State<EventEditPage> {
         : (e?.date ?? dateOnly(widget.initialDate ?? DateTime.now()));
     _allDay = e?.allDay ?? false;
     _start = e?.startMin ?? widget.initialStartMin ?? 9 * 60;
-    _end = e?.endMin ?? math.min(_start + 60, 23 * 60 + 59);
+    _end = e?.endMin ?? widget.initialEndMin ?? math.min(_start + 60, 23 * 60 + 59);
     _repeat = e?.repeat;
     _todos = [for (final t in e?.todos ?? const <ClassTodo>[]) ClassTodo.fromJson(t.toJson())];
     _until = e?.repeatUntil;

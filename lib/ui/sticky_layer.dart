@@ -27,6 +27,33 @@ class StickyLayer extends StatelessWidget {
     final store = StoreScope.of(context);
     if (store.stickies.isEmpty) return SizedBox.shrink();
     return LayoutBuilder(builder: (context, cs) {
+      // スマホの幅では、付箋を下の小さなバーにたたんでおき、押すと下から半分の高さで開く
+      // （画面幅いっぱいの付箋で、比べたい自分の予定が隠れないように）
+      if (cs.maxWidth < 600) {
+        return Stack(children: [
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 8,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final n in store.stickies.take(3))
+                  Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: _StickyBar(note: n),
+                  ),
+                if (store.stickies.length > 3)
+                  Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Text('ほかに付箋が${store.stickies.length - 3}枚あります（PC の画面で整理できます）',
+                        style: FlText.caption1.copyWith(color: Fl.fg2)),
+                  ),
+              ],
+            ),
+          ),
+        ]);
+      }
       return Stack(
         children: [
           for (final n in store.stickies)
@@ -35,6 +62,84 @@ class StickyLayer extends StatelessWidget {
       );
     });
   }
+}
+
+/// スマホの幅の付箋（たたんだバー）。押すと下から開く
+class _StickyBar extends StatelessWidget {
+  const _StickyBar({required this.note});
+  final StickyNote note;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final rows = compareWith(_readItems(store, note.text), store.eventsOn);
+    final n = rows.where((r) => r.conflicts).length;
+    return Material(
+      color: Fl.tint(_stickyColor, Fl.isDark ? 0.28 : 0.22),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Fl.r8),
+        side: BorderSide(color: Fl.stroke2),
+      ),
+      shadowColor: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(Fl.r8),
+        onTap: () => openStickySheet(context, note),
+        child: Container(
+          height: Fl.target,
+          padding: EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Fl.r8),
+            boxShadow: Fl.shadow4,
+          ),
+          child: Row(
+            children: [
+              FlIcon(FluentIcons.note_16_regular, size: 16, color: Fl.fg2),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(note.heading,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: FlText.body1Strong),
+              ),
+              if (rows.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.only(left: 6),
+                  child: Text(n == 0 ? '重なりなし' : '重なり$n',
+                      style: FlText.caption1.copyWith(color: n == 0 ? Fl.success : Fl.danger)),
+                ),
+              SizedBox(width: 6),
+              FlIcon(FluentIcons.chevron_up_24_regular, size: 16, color: Fl.fg2),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 付箋を下から開く（スマホの幅）。上にカレンダーが見えたまま、引き上げれば大きくなる
+Future<void> openStickySheet(BuildContext context, StickyNote note) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    barrierColor: Colors.black.withValues(alpha: 0.15),
+    builder: (ctx) => DraggableScrollableSheet(
+      initialChildSize: 0.5,
+      minChildSize: 0.25,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (ctx, sc) => SingleChildScrollView(
+        controller: sc,
+        padding: EdgeInsets.fromLTRB(8, 0, 8, 8),
+        child: StickyCard(
+          note: note,
+          scrollBody: false,
+          onClose: () => Navigator.of(ctx).pop(),
+        ),
+      ),
+    ),
+  );
 }
 
 class _PlacedSticky extends StatefulWidget {
@@ -86,7 +191,15 @@ class StickyCard extends StatelessWidget {
     this.maxBodyHeight = 280,
     this.onDragUpdate,
     this.onDragEnd,
+    this.scrollBody = true,
+    this.onClose,
   });
+
+  /// 本文を付箋の中でスクロールさせるか（下から開くときは外側がスクロールする）
+  final bool scrollBody;
+
+  /// 下から開いたときの「閉じる」（あれば、たたむの代わりに出す）
+  final VoidCallback? onClose;
 
   final StickyNote note;
   final double maxBodyHeight;
@@ -139,6 +252,9 @@ class StickyCard extends StatelessWidget {
                               style: FlText.caption1
                                   .copyWith(color: n == 0 ? Fl.success : Fl.danger)),
                         ),
+                      if (onClose != null)
+                        _btn('閉じる', FluentIcons.chevron_down_24_regular, onClose!)
+                      else
                       _btn(
                         note.collapsed ? '開く' : 'たたむ',
                         note.collapsed
@@ -151,6 +267,7 @@ class StickyCard extends StatelessWidget {
                       ),
                       _btn('付箋をはがす', FluentIcons.dismiss_24_regular, () {
                         final messenger = ScaffoldMessenger.of(context);
+                        onClose?.call();
                         final keep = StickyNote.fromJson(note.toJson());
                         store.removeSticky(note.id);
                         messenger.showSnackBar(SnackBar(
@@ -168,11 +285,12 @@ class StickyCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (!note.collapsed) ...[
+            if (!note.collapsed || onClose != null) ...[
               Divider(height: 1, color: Fl.stroke2),
               ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxBodyHeight),
+                constraints: BoxConstraints(maxHeight: scrollBody ? maxBodyHeight : double.infinity),
                 child: SingleChildScrollView(
+                  physics: scrollBody ? null : NeverScrollableScrollPhysics(),
                   padding: EdgeInsets.fromLTRB(12, 8, 12, 8),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
