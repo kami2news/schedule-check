@@ -172,7 +172,6 @@ class _TimeGridState extends State<TimeGrid>
         focal: (ps[0].dy + ps[1].dy) / 2,
         offset: _scroll.hasClients ? _scroll.offset : 0.0,
       );
-      setState(() {}); // 縦のスクロールを止める
     }
   }
 
@@ -189,7 +188,7 @@ class _TimeGridState extends State<TimeGrid>
   void _onTouchUp(PointerEvent e) {
     _touches.remove(e.pointer);
     if (_pinch != null && _touches.length < 2) {
-      setState(() => _pinch = null);
+      _pinch = null;
       _saveZoom();
     }
   }
@@ -1123,7 +1122,6 @@ class _TimeGridState extends State<TimeGrid>
                 // 前後の日（週）を縦に続けて並べ、スクロールだけで日をまたげるようにする
                 ? ListView.builder(
                     controller: _scroll,
-                    physics: _pinch != null ? NeverScrollableScrollPhysics() : null,
                     itemExtent: _dayH,
                     itemCount: 2 * _span + 1,
                     // 1段下がるごとに stride 日ずつずれる。各列はそのまま自分の翌日へ続く
@@ -1133,7 +1131,6 @@ class _TimeGridState extends State<TimeGrid>
                   )
                 : SingleChildScrollView(
                     controller: _scroll,
-                    physics: _pinch != null ? NeverScrollableScrollPhysics() : null,
                     child: _slab(context, days.first, today),
                   ),
             ),
