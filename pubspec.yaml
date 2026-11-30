@@ -21,6 +21,8 @@ dependencies:
   firebase_auth: ^7.0.1
   cloud_firestore: ^7.1.0
   url_launcher: ^6.3.0
+  # 端末のロック（PIN から作った鍵で暗号化。Web ではブラウザの WebCrypto を使う）
+  cryptography: ^2.7.0
   # ブラウザの通知（Notification API）
   web: ^1.1.0
 

@@ -132,7 +132,7 @@ class _AccountPageState extends State<AccountPage> {
       title: 'この端末のデータをアカウントに移しますか？',
       message: 'ログインしていない状態で作った予定${n.events}件・タスク${n.tasks}件があります。'
           '移すと、アカウントに保存されてほかの端末でも見られます。'
-          '移さない場合は、ログアウトするとまたこの端末で表示されます。',
+          '移さない場合は、ログアウトするとこの端末から消えます。',
       confirmLabel: '移す',
     );
     if (ok) {

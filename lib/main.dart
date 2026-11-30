@@ -7,7 +7,11 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'notify/reminder_service.dart';
 import 'reminders.dart';
 import 'compare.dart';
+import 'device_security.dart';
+import 'kv.dart';
 import 'store.dart';
+import 'ui/lock_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'sync/account.dart';
 import 'sync/sharing_service.dart';
 import 'ui/account_page.dart';
@@ -21,6 +25,7 @@ import 'ui/fluent_extras.dart';
 import 'ui/import_page.dart';
 import 'ui/layout.dart';
 import 'ui/page_color.dart';
+import 'ui/page_reload.dart';
 import 'ui/sharing_page.dart';
 import 'ui/sidebar.dart';
 import 'ui/swipe_guard.dart';
@@ -30,8 +35,24 @@ import 'ui/web_insets.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   prepareStandalone();
-  final store = await AppStore.load();
-  final account = AccountService(store);
+  final prefs = await SharedPreferences.getInstance();
+  final mode = deviceModeOf(prefs);
+  switch (mode) {
+    case DeviceMode.normal:
+      await _start(PrefsKV(prefs), mode);
+    case DeviceMode.shared:
+      // 共用端末: この端末に残っている予定などは使わず（念のため消し）、メモリだけで動かす
+      await eraseLocalData(prefs);
+      await _start(MemoryKV(prefs), mode);
+    case DeviceMode.locked:
+      // ロック: PIN で金庫を開いてから始める
+      runApp(LockApp(prefs: prefs, onUnlocked: (kv) => _start(kv, mode)));
+  }
+}
+
+Future<void> _start(KV kv, DeviceMode mode) async {
+  final store = await AppStore.load(kv: kv);
+  final account = AccountService(store, mode: mode);
   // 共有リンク（?share=…）で開いたときは、その予定の閲覧ページだけを出す
   final shareToken = Uri.base.queryParameters['share'];
   // 共有リンクの閲覧ページの「自分の予定と比べる」（?compare=…）: その予定を仮に置いて開く
@@ -144,6 +165,24 @@ class _ScheduleAppState extends State<ScheduleApp> with WidgetsBindingObserver {
 
   @override
   void didChangePlatformBrightness() => _apply();
+
+  /// PIN ロック中の端末: 5 分以上ほかのアプリ・タブにいたら、戻ったときにロックし直す
+  DateTime? _hiddenAt;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_account.mode != DeviceMode.locked) return;
+    if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
+      _hiddenAt ??= DateTime.now();
+      unawaited(widget.store.flushKv());
+    } else if (state == AppLifecycleState.resumed) {
+      final at = _hiddenAt;
+      _hiddenAt = null;
+      if (at != null && DateTime.now().difference(at) >= kAutoLockAfter) {
+        unawaited(widget.store.flushKv().then((_) => reloadPage()));
+      }
+    }
+  }
 
   /// ブラウザの戻る（端からのスワイプ・トラックパッドの横スワイプ）が、横スライドの直後に来たら
   /// 誤操作とみなして受け流す（画面に留まる）。それ以外は今までどおり（ダイアログを閉じるなど）

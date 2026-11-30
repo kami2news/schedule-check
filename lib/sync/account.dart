@@ -6,7 +6,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../device_security.dart';
 import '../store.dart';
+import '../ui/page_reload.dart';
 import '../firebase_options.dart';
 import 'firebase_sync.dart';
 import 'push_service.dart';
@@ -18,9 +20,12 @@ enum SignInMethod { google, email }
 /// アカウント（Firebase Authentication）とクラウド同期の窓口。
 /// Firebase が未設定のときは [available] が false になり、何もしない。
 class AccountService extends ChangeNotifier {
-  AccountService(this.store);
+  AccountService(this.store, {this.mode = DeviceMode.normal});
 
   final AppStore store;
+
+  /// この端末にデータをどう置くか（共用端末・ロックでは Firebase の写しを端末に持たない）
+  final DeviceMode mode;
 
   bool available = false;
 
@@ -52,9 +57,14 @@ class AccountService extends ChangeNotifier {
       // 読み込めない環境（オフライン・拡張機能によるブロック等）で待ち続けないよう時間を区切る
       await Firebase.initializeApp(options: options)
           .timeout(const Duration(seconds: 15));
-      // オフラインでも使えるよう、端末にキャッシュする
+      // オフラインでも使えるよう、端末にキャッシュする（ふつうのときだけ。
+      // 共用端末では端末に残さず、ロックでは暗号化できない Firebase の写しを持たない）
       FirebaseFirestore.instance.settings =
-          const Settings(persistenceEnabled: true);
+          Settings(persistenceEnabled: mode == DeviceMode.normal);
+      // 共用端末では、ページ（タブ）を閉じたらログインも切れる
+      if (kIsWeb && mode == DeviceMode.shared) {
+        await FirebaseAuth.instance.setPersistence(Persistence.SESSION);
+      }
       available = true;
     } catch (e) {
       debugPrint('Firebase の初期化に失敗: $e');
@@ -148,6 +158,20 @@ class AccountService extends ChangeNotifier {
       await push.disableHere().timeout(const Duration(seconds: 5));
     } catch (_) {}
     await FirebaseAuth.instance.signOut();
+    // この端末に残っている予定・タスク・付箋と、Firebase の写しを消す（次にログインすればクラウドから戻る）
+    await store.clearLocalData();
+    await dropCloudCache();
+    // Firebase を止めたので、ページを読み込み直してまっさらな状態から始める
+    reloadPage();
+  }
+
+  /// Firebase がこの端末に持っている予定の写し（IndexedDB）を消す。
+  /// 呼んだあとは Firestore が止まるので、ページを読み込み直すこと
+  Future<void> dropCloudCache() async {
+    try {
+      await FirebaseFirestore.instance.terminate();
+      await FirebaseFirestore.instance.clearPersistence();
+    } catch (_) {}
   }
 
   /// アカウントとクラウド上のデータを削除する

@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'compare.dart';
+import 'device_security.dart';
+import 'kv.dart';
 import 'models.dart';
 import 'sticky.dart';
 import 'sharing.dart';
@@ -39,7 +41,8 @@ final kDefaultPeriods = <(int, int)>[
 class AppStore extends ChangeNotifier {
   AppStore._(this._prefs, this.events, this.tasks, this.calendars);
 
-  final SharedPreferences _prefs;
+  /// 端末に保存する値の置き場所（ふつう・共用端末・ロックで変わる。kv.dart）
+  final KV _prefs;
   final List<Event> events;
   final List<TaskItem> tasks;
 
@@ -361,9 +364,8 @@ class AppStore extends ChangeNotifier {
     _settingsChanged();
   }
 
-  static Future<AppStore> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final store = AppStore._(prefs, [], [], []);
+  static Future<AppStore> load({KV? kv}) async {
+    final store = AppStore._(kv ?? PrefsKV(await SharedPreferences.getInstance()), [], [], []);
     store._loadLocal();
     store._applyDisplayGlobals();
     return store;
@@ -410,6 +412,29 @@ class AppStore extends ChangeNotifier {
     _prefs.setString(
         'calendars', jsonEncode(calendars.map((c) => c.toJson()).toList()));
   }
+
+  /// この端末に残っている予定などを消す（ログアウトしたとき）。表示テーマ・ロックの設定は残す
+  Future<void> clearLocalData() async {
+    for (final k in _prefs.getKeys().where((k) => !isBootKey(k)).toList()) {
+      await _prefs.remove(k);
+    }
+    final kv = _prefs;
+    if (kv is VaultKV) await kv.flush();
+    _stickies = null;
+    compareEvents = [];
+    compareLabel = '';
+    _loadLocal();
+    notifyListeners();
+  }
+
+  /// PIN ロック中なら、書きかけの暗号化をすぐ済ませる（ページを読み込み直す前に呼ぶ）
+  Future<void> flushKv() async {
+    final kv = _prefs;
+    if (kv is VaultKV) await kv.flush();
+  }
+
+  /// 今の置き場所（設定画面で、ロックの PIN を変える・ロックをやめるときに使う）
+  KV get kv => _prefs;
 
   String newId() => '${DateTime.now().microsecondsSinceEpoch}-${_seq++}';
 

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform;
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
@@ -963,6 +964,8 @@ class FlTextField extends StatefulWidget {
     this.trailing,
     this.textInputAction,
     this.obscure = false,
+    this.keyboardType,
+    this.inputFormatters,
   });
 
   final TextEditingController? controller;
@@ -979,6 +982,10 @@ class FlTextField extends StatefulWidget {
 
   /// パスワード入力など、文字を隠す
   final bool obscure;
+
+  /// 数字だけの欄（PIN など）に使う
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   State<FlTextField> createState() => _FlTextFieldState();
@@ -1043,6 +1050,8 @@ class _FlTextFieldState extends State<FlTextField> {
                       onChanged: widget.onChanged,
                       textInputAction: widget.textInputAction,
                       obscureText: widget.obscure,
+                      keyboardType: widget.keyboardType,
+                      inputFormatters: widget.inputFormatters,
                       cursorColor: Fl.brandFg,
                       // KM1: 入力中の文字はタッチ 16px（iPhone の自動拡大を防ぐ）、PC 14px
                       style: FlText.field,

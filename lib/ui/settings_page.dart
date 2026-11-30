@@ -6,6 +6,7 @@ import '../store.dart';
 import '../sync/account.dart';
 import 'sharing_page.dart';
 import 'account_page.dart';
+import 'device_section.dart';
 import 'edit_pages.dart';
 import 'fluent.dart';
 import 'fluent_extras.dart';
@@ -203,6 +204,10 @@ class SettingsPage extends StatelessWidget {
               'ログインすると使えます。ログインしていない間は、アプリを開いているときだけ画面内でお知らせします。',
               style: FlText.body1.copyWith(color: Fl.fg2)),
         ],
+        SizedBox(height: 16),
+        section('この端末のデータ',
+            note: '共用のパソコンや、ほかの人も触る端末で使うときに選びます。'),
+        DeviceDataSection(),
         divider(),
 
         Text('バージョン $kBuildId', style: FlText.caption1.copyWith(color: Fl.fg3)),
