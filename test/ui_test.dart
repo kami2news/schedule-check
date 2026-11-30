@@ -746,7 +746,8 @@ void main() {
 
     // 長押ししたまま下へなぞる → 離すと、その長さで編集画面
     final grid = find.byType(TimeGrid);
-    final center = tester.getCenter(grid);
+    // 予定の無い夕方あたり（予定の上で長押しすると、その予定の操作になる）
+    final center = tester.getBottomLeft(grid) + Offset(200, -120);
     final g = await tester.startGesture(center);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(ValueKey('press-preview')), findsOneWidget);
