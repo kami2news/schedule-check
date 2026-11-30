@@ -410,12 +410,12 @@ class _CalendarPageState extends State<CalendarPage> {
                     top: 0,
                     child: LayoutBuilder(builder: (context, cs) {
                       return Material(
-                        color: Fl.bg1,
-                        elevation: 0,
+                        type: MaterialType.transparency,
                         child: Container(
                           constraints: BoxConstraints(
                               maxHeight: MediaQuery.sizeOf(context).height * 0.7),
                           decoration: BoxDecoration(
+                            color: Fl.bg1,
                             border: Border(bottom: BorderSide(color: Fl.stroke2)),
                             boxShadow: Fl.shadow8,
                           ),
