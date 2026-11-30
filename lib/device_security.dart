@@ -147,7 +147,7 @@ class Vault {
 
 /// 金庫を開いた状態の置き場所: メモリで読み書きし、変わったら少し待って暗号化して書き戻す
 class VaultKV extends MemoryKV {
-  VaultKV(super.prefs, this.vault, Map<String, Object> data) : super(data) {
+  VaultKV(SharedPreferences prefs, this.vault, Map<String, Object> data) : super(prefs, data) {
     onChanged = _schedule;
   }
 
