@@ -185,14 +185,20 @@ class _TimeGridState extends State<TimeGrid>
     });
   }
 
+  /// ピンチに使った指では、離したときのタップ・長押しを受け付けない（次に 1 本目が触れたら戻す）
+  bool _pinchUsed = false;
+
   void _onTouchDown(PointerDownEvent e) {
     if (e.kind != PointerDeviceKind.touch) return;
+    if (_touches.isEmpty) _pinchUsed = false;
     _touches[e.pointer] = e.localPosition;
     if (_touches.length == 2 && !_pinchActive) {
       // 1 本指で横にずらしかけていたら元の位置へ戻し、拡大縮小に切り替える
       _anim.stop();
       _idle?.cancel();
       if (_pan.value != 0) _settleTo(0);
+      _pinchUsed = true;
+      if (_press != null) _press = null;
       setState(() => _pinchActive = true);
       _zoomBadge.value = true;
       HapticFeedback.selectionClick();
@@ -652,7 +658,9 @@ class _TimeGridState extends State<TimeGrid>
     return Padding(
       padding: EdgeInsets.fromLTRB(2, 0, 2, 2),
       child: GestureDetector(
-        onTap: () => openEventPeek(context, e, day),
+        onTap: () {
+          if (!_pinchUsed) openEventPeek(context, e, day);
+        },
         child: SizedBox(
           width: double.infinity,
           child: FlAccentBox(
@@ -672,7 +680,9 @@ class _TimeGridState extends State<TimeGrid>
     return Padding(
       padding: EdgeInsets.fromLTRB(2, 0, 2, 2),
       child: GestureDetector(
-        onTap: () => openTaskEditor(context, task: t),
+        onTap: () {
+          if (!_pinchUsed) openTaskEditor(context, task: t);
+        },
         child: Container(
           width: double.infinity,
           padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
@@ -684,7 +694,9 @@ class _TimeGridState extends State<TimeGrid>
           child: Row(
             children: [
               GestureDetector(
-                onTap: () => StoreScope.read(context).toggleTask(t.id),
+                onTap: () {
+          if (!_pinchUsed) StoreScope.read(context).toggleTask(t.id);
+        },
                 child: FlIcon(
                   t.done
                       ? FluentIcons.checkmark_circle_16_filled
@@ -726,7 +738,9 @@ class _TimeGridState extends State<TimeGrid>
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-      onTap: () => openEventPeek(context, e, day),
+      onTap: () {
+          if (!_pinchUsed) openEventPeek(context, e, day);
+        },
       child: FlAccentBox(
         accent: StoreScope.read(context).colorOf(e),
         showAs: e.showAs,
@@ -798,7 +812,9 @@ class _TimeGridState extends State<TimeGrid>
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
-        onTap: () => openTaskEditor(context, task: t),
+        onTap: () {
+          if (!_pinchUsed) openTaskEditor(context, task: t);
+        },
         child: Align(
           alignment: Alignment.topLeft,
           child: Container(
@@ -855,12 +871,14 @@ class _TimeGridState extends State<TimeGrid>
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (d) {
+              if (_pinchUsed) return;
               final raw = (d.localPosition.dy / _hourH * 60 / 30).floor() * 30;
               final m = math.max(0, math.min(raw, 23 * 60 + 30));
               openEventEditor(context, date: day, startMin: m);
             },
             // 長押ししたまま上下になぞって長さを決め、離すと編集画面を開く（15 分刻み）
             onLongPressStart: (d) {
+              if (_pinchUsed || _pinchActive) return;
               HapticFeedback.selectionClick();
               final m = _snap15(d.localPosition.dy);
               setState(() => _press = (day: day, from: m, to: math.min(m + 60, 24 * 60)));

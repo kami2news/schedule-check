@@ -794,6 +794,8 @@ void main() {
     await b.up();
     await tester.pumpAndSettle();
     expect(timeGridHourHeight, greaterThan(h0 * 1.5));
+    // 離した指がタップ扱いになって予定の編集画面が開いたりしない
+    expect(find.text('保存'), findsNothing);
     // 日付は今日のまま
     final today = dateOnly(DateTime.now());
     expect(find.textContaining('${today.month}/${today.day}（'), findsOneWidget);
