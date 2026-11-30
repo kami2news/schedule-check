@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 import '../models.dart';
+import '../store.dart';
 import 'account_page.dart';
 import 'compare_view.dart';
 import 'controller.dart';
