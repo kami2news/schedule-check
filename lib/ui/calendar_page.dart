@@ -387,34 +387,58 @@ class _CalendarPageState extends State<CalendarPage> {
             _header(context, c),
             // ほかの人の予定を仮に置いて比べているとき
             CompareBanner(),
-            if (widget.compact)
-              AnimatedSize(
-                duration: Duration(milliseconds: 150),
-                alignment: Alignment.topCenter,
-                child: _showMini
-                    ? ConstrainedBox(
-                        constraints: BoxConstraints(
-                            maxHeight:
-                                MediaQuery.sizeOf(context).height * 0.6),
-                        child: SingleChildScrollView(
-                          child: Column(
-                            children: [
-                              _viewChips(c),
-                              MiniMonth(controller: c),
-                              Divider(height: 1),
-                              SizedBox(height: 4),
-                              CalendarList(controller: c),
-                              SizedBox(height: 8),
-                            ],
-                          ),
-                        ),
-                      )
-                    : SizedBox(width: double.infinity),
-              ),
             Divider(height: 1),
             // スクロールは連続して流れ、スライドはページごとに切り替わる（各表示の中で処理）
             // 付箋（予定のメモ）はカレンダーの上に重ねる
-            Expanded(child: Stack(children: [Positioned.fill(child: body), Positioned.fill(child: StickyLayer())])),
+            Expanded(
+              child: Stack(children: [
+                Positioned.fill(child: body),
+                Positioned.fill(child: StickyLayer()),
+                // 狭い画面: 見出しの日付を押すと、表示形式・月の表・マイカレンダーの欄を
+                // カレンダーの上に重ねて出す（カレンダーの大きさは変えない。外を押すと閉じる）
+                if (widget.compact && _showMini) ...[
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _showMini = false),
+                      child: ColoredBox(color: Colors.black.withValues(alpha: 0.15)),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    child: LayoutBuilder(builder: (context, cs) {
+                      return Material(
+                        color: Fl.bg1,
+                        elevation: 0,
+                        child: Container(
+                          constraints: BoxConstraints(
+                              maxHeight: MediaQuery.sizeOf(context).height * 0.7),
+                          decoration: BoxDecoration(
+                            border: Border(bottom: BorderSide(color: Fl.stroke2)),
+                            boxShadow: Fl.shadow8,
+                          ),
+                          child: SingleChildScrollView(
+                            child: Column(
+                              children: [
+                                SizedBox(height: 4),
+                                _viewChips(c),
+                                MiniMonth(controller: c),
+                                Divider(height: 1),
+                                SizedBox(height: 4),
+                                CalendarList(controller: c),
+                                SizedBox(height: 8),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                ],
+              ]),
+            ),
           ],
         );
       },
