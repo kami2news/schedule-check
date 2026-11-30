@@ -386,9 +386,11 @@ class Event {
     this.seriesId,
     this.originalDate,
     this.reminder,
+    List<int>? moreReminders,
     this.endOffset = 0,
     List<ClassTodo>? todos,
   })  : exdates = exdates ?? {},
+        moreReminders = moreReminders ?? [],
         todos = todos ?? [],
         repeat = repeat ?? (weekly ? const Recurrence() : null);
 
@@ -435,6 +437,18 @@ class Event {
   /// 通知（開始の何分前か）。終日の予定は当日 0:00 から数える
   /// （例: 360 = 前日 18:00、-540 = 当日 9:00）。null なら通知しない
   int? reminder;
+
+  /// 2 つ目以降の通知（1 件に何回も知らせる）。[reminder] が null なら空
+  List<int> moreReminders;
+
+  /// この予定のすべての通知（重なりは除く）
+  List<int> get reminders => reminderList(reminder, moreReminders);
+
+  set reminders(List<int> l) {
+    final u = reminderList(l.firstOrNull, l.skip(1));
+    reminder = u.firstOrNull;
+    moreReminders = u.skip(1).toList();
+  }
 
   /// 終わるのが開始日の何日後か（0 = 同じ日）。夜勤などの日をまたぐ予定は 1 以上。
   /// 終日の予定では「何日間か - 1」
@@ -519,6 +533,7 @@ class Event {
         seriesId: seriesId ?? this.seriesId,
         originalDate: originalDate ?? this.originalDate,
         reminder: reminder,
+        moreReminders: [...moreReminders],
         endOffset: endOffset,
         todos: [for (final t in todos) ClassTodo.fromJson(t.toJson())],
       );
@@ -542,6 +557,7 @@ class Event {
         if (seriesId != null) 'seriesId': seriesId,
         if (originalDate != null) 'originalDate': originalDate!.toIso8601String(),
         if (reminder != null) 'reminder': reminder,
+        if (reminder != null && moreReminders.isNotEmpty) 'moreReminders': moreReminders,
         if (endOffset > 0) 'endOffset': endOffset,
         if (todos.isNotEmpty) 'todos': [for (final t in todos) t.toJson()],
       };
@@ -576,6 +592,7 @@ class Event {
             ? null
             : DateTime.parse(j['originalDate'] as String),
         reminder: (j['reminder'] as num?)?.toInt(),
+        moreReminders: _ints(j['moreReminders']),
         endOffset: (j['endOffset'] as num?)?.toInt() ?? 0,
         todos: [
           for (final t in (j['todos'] as List?) ?? const [])
@@ -657,7 +674,8 @@ class TaskItem {
     this.eventDate,
     this.followEnd = false,
     this.reminder,
-  });
+    List<int>? moreReminders,
+  }) : moreReminders = moreReminders ?? [];
 
   final String id;
   String title;
@@ -684,6 +702,18 @@ class TaskItem {
   /// 通知（期限の何分前か）。時刻なしの期限は当日 0:00 から数える。null なら通知しない
   int? reminder;
 
+  /// 2 つ目以降の通知（1 件に何回も知らせる）。[reminder] が null なら空
+  List<int> moreReminders;
+
+  /// このタスクのすべての通知（重なりは除く）
+  List<int> get reminders => reminderList(reminder, moreReminders);
+
+  set reminders(List<int> l) {
+    final u = reminderList(l.firstOrNull, l.skip(1));
+    reminder = u.firstOrNull;
+    moreReminders = u.skip(1).toList();
+  }
+
   /// カレンダーの時間の欄に、締め切り時刻の印（1分の枠）を出すか。
   /// 0:00 や 23:59 は終日扱いなので出さない
   bool get hasTimeMark =>
@@ -697,6 +727,7 @@ class TaskItem {
         if (eventDate != null) 'eventDate': eventDate!.toIso8601String(),
         if (followEnd) 'followEnd': true,
         if (reminder != null) 'reminder': reminder,
+        if (reminder != null && moreReminders.isNotEmpty) 'moreReminders': moreReminders,
         'dueMin': dueMin,
         'done': done,
         'important': important,
@@ -719,6 +750,7 @@ class TaskItem {
             : DateTime.parse(j['eventDate'] as String),
         followEnd: (j['followEnd'] as bool?) ?? false,
         reminder: (j['reminder'] as num?)?.toInt(),
+        moreReminders: _ints(j['moreReminders']),
       );
 }
 
@@ -764,3 +796,17 @@ String? normalizeUrl(String input) {
   }
   return u;
 }
+
+/// 通知の一覧（1 つ目 + 2 つ目以降）。重なりは除く。1 つ目が無ければ空
+List<int> reminderList(int? first, Iterable<int> more) {
+  if (first == null) return [];
+  final out = <int>[first];
+  for (final m in more) {
+    if (!out.contains(m)) out.add(m);
+  }
+  return out;
+}
+
+List<int> _ints(Object? v) => [
+      for (final x in (v is List ? v : const [])) if (x is num) x.toInt(),
+    ];

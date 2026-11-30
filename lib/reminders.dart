@@ -72,8 +72,9 @@ List<ReminderItem> remindersBetween(
   bool inRange(DateTime t) => t.isAfter(from) && !t.isAfter(to);
 
   for (final e in events) {
-    final r = e.reminder;
-    if (r == null) continue;
+   // 1 件に何回も知らせる: 2 つ目以降は識別子の後ろに「~分」を付ける（1 つ目は以前と同じ）
+   for (final (ri, r) in e.reminders.indexed) {
+    final suffix = ri == 0 ? '' : '~$r';
     // 通知時刻が範囲内 ⇔ 開始が (from + r, to + r] の範囲。その日付を調べる
     var day = dateOnly(from.add(Duration(minutes: r))).subtract(Duration(days: 1));
     final last = dateOnly(to.add(Duration(minutes: r)));
@@ -82,7 +83,7 @@ List<ReminderItem> remindersBetween(
       final at = _at(day, e.startMin).subtract(Duration(minutes: r));
       if (!inRange(at)) continue;
       out.add(ReminderItem(
-        key: 'e:${e.id}@${day.toIso8601String().substring(0, 10)}',
+        key: 'e:${e.id}@${day.toIso8601String().substring(0, 10)}$suffix',
         at: at,
         title: e.title,
         body: _eventBody(e, day, at),
@@ -90,11 +91,13 @@ List<ReminderItem> remindersBetween(
         date: day,
       ));
     }
+   }
   }
 
   for (final t in tasks) {
-    final r = t.reminder;
-    if (r == null || t.done || t.due == null) continue;
+   if (t.done || t.due == null) continue;
+   for (final (ri, r) in t.reminders.indexed) {
+    final suffix = ri == 0 ? '' : '~$r';
     final at = _at(t.due!, t.dueMin).subtract(Duration(minutes: r));
     if (!inRange(at)) continue;
     final d = dateOnly(t.due!);
@@ -105,12 +108,13 @@ List<ReminderItem> remindersBetween(
             ? '明日 ${fmtDate(d)}'
             : fmtDate(d);
     out.add(ReminderItem(
-      key: 't:${t.id}@${t.due!.toIso8601String().substring(0, 10)}-${t.dueMin}',
+      key: 't:${t.id}@${t.due!.toIso8601String().substring(0, 10)}-${t.dueMin}$suffix',
       at: at,
       title: t.title,
       body: '期限 $day${t.dueMin == null ? '' : ' ${fmtMin(t.dueMin!)}'}',
       task: t,
     ));
+   }
   }
 
   out.sort((a, b) => a.at.compareTo(b.at));

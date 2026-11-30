@@ -177,6 +177,16 @@ function relDay(d, today) {
 
 // ---- 通知（lib/reminders.dart の remindersBetween） ----
 
+/** すべての通知（1 つ目 reminder + 2 つ目以降 moreReminders。重なりは除く。1 つ目が無ければ空） */
+export function remindersOf(x) {
+  if (!x || typeof x.reminder !== 'number') return [];
+  const out = [x.reminder];
+  for (const m of Array.isArray(x.moreReminders) ? x.moreReminders : []) {
+    if (typeof m === 'number' && !out.includes(m)) out.push(m);
+  }
+  return out;
+}
+
 /**
  * (from, to] に鳴らす通知を時刻順に返す。
  * 各要素: { k: 識別子, at: UTC ミリ秒, t: タイトル, b: 本文, task?: タスクの id }
@@ -186,8 +196,10 @@ export function remindersBetween(events, tasks, from, to, { tz = 'Asia/Tokyo', s
   const inRange = (t) => t > from && t <= to;
 
   for (const e of events || []) {
-    const r = e && e.reminder;
-    if (typeof r !== 'number' || !e.id) continue;
+    if (!e || !e.id) continue;
+    // 1 件に何回も知らせる: 2 つ目以降は識別子の後ろに「~分」を付ける（1 つ目は以前と同じ）
+    remindersOf(e).forEach((r, ri) => {
+    const suffix = ri === 0 ? '' : `~${r}`;
     let day = localDay(from + r * 60000, tz) - 1;
     const last = localDay(to + r * 60000, tz);
     for (let i = 0; day <= last && i < 400; i++, day++) {
@@ -196,24 +208,27 @@ export function remindersBetween(events, tasks, from, to, { tz = 'Asia/Tokyo', s
       if (!inRange(at)) continue;
       const parts = [`${relDay(day, localDay(at, tz))} ${timeLabel(e)}`];
       if (e.place) parts.push(e.place);
-      out.push({ k: `e:${e.id}@${isoDay(day)}`, at, t: e.title || '', b: parts.join('・') });
+      out.push({ k: `e:${e.id}@${isoDay(day)}${suffix}`, at, t: e.title || '', b: parts.join('・') });
     }
+    });
   }
 
   for (const t of tasks || []) {
-    const r = t && t.reminder;
-    if (typeof r !== 'number' || t.done || !t.due || !t.id) continue;
+    if (!t || t.done || !t.due || !t.id) continue;
     const d = dayOf(t.due);
     if (d == null) continue;
+    remindersOf(t).forEach((r, ri) => {
+    const suffix = ri === 0 ? '' : `~${r}`;
     const at = wallToMs(d, t.dueMin ?? 0, tz) - r * 60000;
-    if (!inRange(at)) continue;
+    if (!inRange(at)) return;
     const when = relDay(d, localDay(at, tz));
     out.push({
-      k: `t:${t.id}@${isoDay(d)}-${t.dueMin ?? 'null'}`,
+      k: `t:${t.id}@${isoDay(d)}-${t.dueMin ?? 'null'}${suffix}`,
       at,
       t: t.title || '',
       b: `期限 ${when}${t.dueMin == null ? '' : ` ${fmtMin(t.dueMin)}`}`,
       task: t.id,
+    });
     });
   }
 

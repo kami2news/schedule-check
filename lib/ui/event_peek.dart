@@ -179,7 +179,7 @@ class _EventPeek extends StatelessWidget {
                   if (e.reminder != null)
                     row(
                       FluentIcons.alert_24_regular,
-                      Text('通知: ${reminderLabel(e.reminder, allDay: e.allDay)}',
+                      Text('通知: ${e.reminders.map((r) => reminderLabel(r, allDay: e.allDay)).join('・')}',
                           style: FlText.body1),
                     ),
                   if (e.place.isNotEmpty)

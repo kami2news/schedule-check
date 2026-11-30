@@ -279,7 +279,7 @@ class _EventEditPageState extends State<EventEditPage> {
   /// 回ごとに自動で作る ToDo のひな形（繰り返しのときだけ）
   late List<ClassTodo> _todos;
   DateTime? _until;
-  int? _reminder;
+  List<int> _reminders = [];
   String? _error;
 
   /// 時限のボタンで選んだ時限（0 始まり。飛び飛びでもよい）。時刻を手で直すと null に戻る
@@ -318,9 +318,8 @@ class _EventEditPageState extends State<EventEditPage> {
     _todos = [for (final t in e?.todos ?? const <ClassTodo>[]) ClassTodo.fromJson(t.toJson())];
     _until = e?.repeatUntil;
     // 新しい予定には、設定した既定の通知を最初から入れておく
-    _reminder = e != null
-        ? e.reminder
-        : StoreScope.read(context).defaultReminder(_allDay ? 'allDay' : 'timed');
+    final def = StoreScope.read(context).defaultReminder(_allDay ? 'allDay' : 'timed');
+    _reminders = e != null ? [...e.reminders] : [if (def != null) def];
   }
 
   @override
@@ -434,7 +433,8 @@ class _EventEditPageState extends State<EventEditPage> {
       exdates: e == null ? null : {...e.exdates},
       seriesId: e?.seriesId,
       originalDate: e?.originalDate,
-      reminder: _reminder,
+      reminder: _reminders.firstOrNull,
+      moreReminders: _reminders.skip(1).toList(),
       todos: _repeat == null ? [] : _todos,
     );
 
@@ -481,6 +481,7 @@ class _EventEditPageState extends State<EventEditPage> {
         note: edited.note,
         url: edited.url,
         reminder: edited.reminder,
+        moreReminders: [...edited.moreReminders],
       ));
     }
     if (mounted) Navigator.of(context).pop();
@@ -589,10 +590,11 @@ class _EventEditPageState extends State<EventEditPage> {
           onChanged: (v) => setState(() {
             _allDay = v;
             // 終日と時刻ありでは通知の選び方が違うので、既定（なければ近いもの）に置き換える
-            if (_reminder != null) {
-              _reminder = StoreScope.read(context)
-                      .defaultReminder(v ? 'allDay' : 'timed') ??
-                  (v ? 360 : 15);
+            if (_reminders.isNotEmpty) {
+              _reminders = [
+                StoreScope.read(context).defaultReminder(v ? 'allDay' : 'timed') ??
+                    (v ? 360 : 15),
+              ];
             }
             _revalidate();
           }),
@@ -697,10 +699,10 @@ class _EventEditPageState extends State<EventEditPage> {
             onChanged: () => setState(() {}),
           ),
         SizedBox(height: 8),
-        ReminderField(
-          value: _reminder,
+        ReminderListField(
+          values: _reminders,
           allDay: _allDay,
-          onChanged: (v) => setState(() => _reminder = v),
+          onChanged: (v) => setState(() => _reminders = v),
         ),
         FlField(
           label: '場所（任意）',
@@ -765,7 +767,7 @@ class _TaskEditPageState extends State<TaskEditPage> {
   String? _eventId;
   DateTime? _eventDate;
   bool _followEnd = false;
-  int? _reminder;
+  List<int> _reminders = [];
 
   bool get _isNew => widget.task == null;
 
@@ -786,9 +788,8 @@ class _TaskEditPageState extends State<TaskEditPage> {
             ? dateOnly(widget.occurrence!)
             : null);
     _followEnd = t?.followEnd ?? false;
-    _reminder = t != null
-        ? t.reminder
-        : StoreScope.read(context).defaultDeadlineReminder(null);
+    final def = StoreScope.read(context).defaultDeadlineReminder(null);
+    _reminders = t != null ? [...t.reminders] : [if (def != null) def];
     final ev = widget.forEvent;
     if (t == null && ev != null) {
       // 予定から作るときは、その日を期限の初期値にする
@@ -840,7 +841,8 @@ class _TaskEditPageState extends State<TaskEditPage> {
       eventId: _eventId,
       eventDate: _eventId == null ? null : _eventDate,
       followEnd: _eventId != null && _followEnd,
-      reminder: _due == null ? null : _reminder,
+      reminder: _due == null ? null : _reminders.firstOrNull,
+      moreReminders: _due == null ? [] : _reminders.skip(1).toList(),
     ));
     Navigator.of(context).pop();
   }
@@ -986,10 +988,10 @@ class _TaskEditPageState extends State<TaskEditPage> {
             },
           ),
         if (_due != null)
-          ReminderField(
-            value: _reminder,
+          ReminderListField(
+            values: _reminders,
             allDay: _dueMin == null,
-            onChanged: (v) => setState(() => _reminder = v),
+            onChanged: (v) => setState(() => _reminders = v),
           ),
         SizedBox(height: 8),
         _linkField(context, _url, () => setState(_revalidate),
@@ -1731,6 +1733,127 @@ class _ClassTodoEditorState extends State<_ClassTodoEditor> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// 1 件に何回も知らせる通知の欄。1 行ずつ選び、右の × で外す。「＋ 通知を追加」で足す（5 つまで）。
+/// 何も無いときは「なし」の 1 行（[ReminderField] と同じ）
+class ReminderListField extends StatefulWidget {
+  const ReminderListField(
+      {super.key, required this.values, required this.allDay, required this.onChanged});
+
+  final List<int> values;
+  final bool allDay;
+  final ValueChanged<List<int>> onChanged;
+
+  static const max = 5;
+
+  @override
+  State<ReminderListField> createState() => _ReminderListFieldState();
+}
+
+class _ReminderListFieldState extends State<ReminderListField> {
+  String _perm = notificationPermission();
+
+  Future<void> _set(List<int> l) async {
+    widget.onChanged(l);
+    if (l.isNotEmpty && _perm == 'default') {
+      final p = await requestNotificationPermission();
+      if (mounted) setState(() => _perm = p);
+    }
+  }
+
+  /// 足すときの初期値: まだ使っていない、よく使う時刻
+  int? _next() {
+    final order = widget.allDay
+        ? const [360, -540, 900, -420, 2340]
+        : const [1440, 60, 15, 10, 30, 5, 120, 0];
+    return order.where((m) => !widget.values.contains(m)).firstOrNull;
+  }
+
+  Widget _dropdown(int? value, ValueChanged<int?> onChanged, {bool allowNone = false}) {
+    final presets = widget.allDay ? kAllDayReminders : kTimedReminders;
+    const none = 1 << 30;
+    final cur = value ?? none;
+    final items = <int>[
+      if (allowNone) none,
+      ...presets,
+      if (cur != none && !presets.contains(cur)) cur,
+    ];
+    return FlDropdown<int>(
+      items: items,
+      value: cur,
+      labelOf: (v) => reminderLabel(v == none ? null : v, allDay: widget.allDay),
+      leadingOf: (v) => FlIcon(
+          v == none ? FluentIcons.alert_off_24_regular : FluentIcons.alert_24_regular,
+          size: 16,
+          color: Fl.fg2),
+      onChanged: (v) => onChanged(v == none ? null : v),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vals = widget.values;
+    final note = vals.isEmpty
+        ? null
+        : switch (_perm) {
+            'granted' => null,
+            'denied' => 'ブラウザで通知がブロックされています。アプリを開いている間は画面内でお知らせします',
+            'default' => 'ブラウザの通知を許可すると、別のタブを見ていても届きます',
+            _ => 'アプリを開いている間に、画面内でお知らせします',
+          };
+    final next = _next();
+    return FlField(
+      label: vals.length > 1 ? '通知（${vals.length}回）' : '通知',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (vals.isEmpty)
+            _dropdown(null, (v) => _set(v == null ? [] : [v]), allowNone: true)
+          else
+            for (final (i, v) in vals.indexed)
+              Padding(
+                key: ValueKey('reminder-row-$i'),
+                padding: EdgeInsets.only(bottom: i == vals.length - 1 ? 0 : 6),
+                child: Row(children: [
+                  Expanded(
+                    child: _dropdown(v, (nv) {
+                      final l = [...vals];
+                      if (nv == null) {
+                        l.removeAt(i);
+                      } else {
+                        l[i] = nv;
+                      }
+                      _set(reminderList(l.firstOrNull, l.skip(1)));
+                    }),
+                  ),
+                  SizedBox(width: 4),
+                  IconButton(
+                    tooltip: 'この通知を外す',
+                    onPressed: () => _set([...vals]..removeAt(i)),
+                    icon: FlIcon(FluentIcons.dismiss_24_regular, size: 16),
+                  ),
+                ]),
+              ),
+          if (vals.isNotEmpty && vals.length < ReminderListField.max && next != null)
+            Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: TextButton.icon(
+                key: ValueKey('reminder-add'),
+                onPressed: () => _set([...vals, next]),
+                icon: FlIcon(FluentIcons.add_24_regular, size: 16),
+                label: Text('通知を追加'),
+              ),
+            ),
+          if (note != null)
+            Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text(note, style: FlText.caption1.copyWith(color: Fl.fg3)),
+            ),
+        ],
       ),
     );
   }
