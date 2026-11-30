@@ -142,25 +142,26 @@ class _TimeGridState extends State<TimeGrid>
 
   // ---- 縦の拡大縮小（2 本指のピンチ） ----
   final Map<int, Offset> _touches = {};
-  ({double span, double zoom, double focal, double offset})? _pinch;
+  /// ピンチの始まり: 指の間の距離・拡大率・指の真ん中にあった位置（拡大率 1 のときの縦の位置）
+  ({double dist, double zoom, double anchor})? _pinch;
 
-  /// 拡大率を変える。[focal]（縦の欄の中の位置）にある時刻が動かないようにスクロールも合わせる
-  void _zoomTo(double z, double focal, {double? fromZoom, double? fromOffset}) {
+  /// 拡大率を [z] にし、[anchor]（拡大率 1 のときの縦の位置）が欄の [mid] の高さに来るようスクロールする。
+  /// 拡大と位置合わせを同じ描画で行う（間にずれた画面を挟まない）
+  void _zoomTo(double z, double anchor, double mid) {
     z = z.clamp(kTimeGridZoomMin, kTimeGridZoomMax);
-    final z0 = fromZoom ?? timeGridZoom.value;
-    final o0 = fromOffset ?? (_scroll.hasClients ? _scroll.offset : 0.0);
-    if (z == timeGridZoom.value) return;
+    final cur = timeGridZoom.value;
     // 高さが変わっても、位置を合わせ直すまでは「真ん中の日」を選び直さない（日付が勝手に変わらないように）
     _zooming = true;
-    setState(() => timeGridZoom.value = z);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        final p = _scroll.position;
-        _scroll.jumpTo(
-            ((o0 + focal) * z / z0 - focal).clamp(p.minScrollExtent, p.maxScrollExtent));
-      }
-      _zooming = false;
-    });
+    if (z != cur) setState(() => timeGridZoom.value = z);
+    if (_scroll.hasClients) {
+      final p = _scroll.position;
+      // 中身は拡大率に比例して伸びるので、新しい下端もその比で見積もる
+      final newMax =
+          math.max(0.0, (p.maxScrollExtent + p.viewportDimension) * z / cur - p.viewportDimension);
+      final target = (anchor * z - mid).clamp(p.minScrollExtent, newMax);
+      if ((target - p.pixels).abs() > 0.5) _scroll.jumpTo(target);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _zooming = false);
   }
 
   bool _zooming = false;
@@ -198,11 +199,12 @@ class _TimeGridState extends State<TimeGrid>
     }
     if (_touches.length == 2) {
       final ps = _touches.values.toList();
+      final z = timeGridZoom.value;
+      final mid = (ps[0].dy + ps[1].dy) / 2;
       _pinch = (
-        span: math.max(24, (ps[0].dy - ps[1].dy).abs()),
-        zoom: timeGridZoom.value,
-        focal: (ps[0].dy + ps[1].dy) / 2,
-        offset: _scroll.hasClients ? _scroll.offset : 0.0,
+        dist: math.max(24.0, (ps[0] - ps[1]).distance),
+        zoom: z,
+        anchor: ((_scroll.hasClients ? _scroll.offset : 0.0) + mid) / z,
       );
     }
   }
@@ -213,8 +215,10 @@ class _TimeGridState extends State<TimeGrid>
     final p = _pinch;
     if (p == null || _touches.length != 2) return;
     final ps = _touches.values.toList();
-    final span = math.max(24.0, (ps[0].dy - ps[1].dy).abs());
-    _zoomTo(p.zoom * span / p.span, p.focal, fromZoom: p.zoom, fromOffset: p.offset);
+    // 拡大率は指の間の距離の比（斜めのピンチでも安定する）。位置は指の真ん中についてくる
+    // （2 本指のまま上下に動かせば、拡大しながら見たいところへ寄せられる）
+    final dist = math.max(24.0, (ps[0] - ps[1]).distance);
+    _zoomTo(p.zoom * dist / p.dist, p.anchor, (ps[0].dy + ps[1].dy) / 2);
   }
 
   void _onTouchUp(PointerEvent e) {
@@ -243,7 +247,9 @@ class _TimeGridState extends State<TimeGrid>
     if (factor == null) return;
     final f = factor;
     GestureBinding.instance.pointerSignalResolver.register(e, (_) {
-      _zoomTo(timeGridZoom.value * f, e.localPosition.dy);
+      final y = e.localPosition.dy;
+      final anchor = ((_scroll.hasClients ? _scroll.offset : 0.0) + y) / timeGridZoom.value;
+      _zoomTo(timeGridZoom.value * f, anchor, y);
       _flashBadge();
       _saveTimer?.cancel();
       _saveTimer = Timer(const Duration(milliseconds: 400), _saveZoom);
