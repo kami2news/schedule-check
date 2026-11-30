@@ -30,6 +30,8 @@ import 'ui/sharing_page.dart';
 import 'ui/sidebar.dart';
 import 'ui/swipe_guard.dart';
 import 'ui/todo_panel.dart';
+import 'ui/update_banner.dart';
+import 'update/update_service.dart';
 import 'ui/web_insets.dart';
 
 Future<void> main() async {
@@ -61,6 +63,8 @@ Future<void> _start(KV kv, DeviceMode mode) async {
   runApp(ScheduleApp(store: store, account: account, shareToken: shareToken));
   // 授業ごとの ToDo を、先の回の分まで作っておく
   store.ensureClassTasks();
+  // 新しいバージョンが出たら知らせる
+  UpdateService.instance.start();
   unawaited(account.init().then((_) async {
     if (compareToken == null || compareToken.isEmpty) return;
     try {
@@ -171,6 +175,8 @@ class _ScheduleAppState extends State<ScheduleApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // アプリに戻ってきたら、新しいバージョンが出ていないか確かめる
+    if (state == AppLifecycleState.resumed) unawaited(UpdateService.instance.check());
     if (_account.mode != DeviceMode.locked) return;
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       _hiddenAt ??= DateTime.now();
@@ -332,6 +338,8 @@ class _HomeShellState extends State<HomeShell> {
                 FlThemeButton(onDark: true),
               ]),
             ),
+            // 新しいバージョンのお知らせ
+            UpdateBanner(),
             Expanded(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(0, 8, 8, 8),
@@ -373,7 +381,10 @@ class _HomeShellState extends State<HomeShell> {
     return Scaffold(
       backgroundColor: Fl.wall,
       body: SafeArea(
-        child: Stack(children: [
+        child: Column(children: [
+          // 新しいバージョンのお知らせ（見出しの上）
+          UpdateBanner(),
+          Expanded(child: Stack(children: [
           Positioned.fill(child: IndexedStack(
           index: _tab,
           children: [
@@ -382,6 +393,7 @@ class _HomeShellState extends State<HomeShell> {
             ColoredBox(color: Fl.sidePane, child: TodoPanel()),
           ],
         )),
+        ])),
         ]),
       ),
       // KM1 では FAB（浮いた丸いボタン）を使わない。予定の追加はカレンダーの見出し行の右、

@@ -7,6 +7,7 @@ import '../sync/account.dart';
 import 'sharing_page.dart';
 import 'account_page.dart';
 import 'device_section.dart';
+import 'update_banner.dart';
 import 'edit_pages.dart';
 import 'fluent.dart';
 import 'fluent_extras.dart';
@@ -210,7 +211,7 @@ class SettingsPage extends StatelessWidget {
         DeviceDataSection(),
         divider(),
 
-        Text('バージョン $kBuildId', style: FlText.caption1.copyWith(color: Fl.fg3)),
+        UpdateStatus(),
       ],
     );
   }
