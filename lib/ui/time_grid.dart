@@ -845,7 +845,10 @@ class _TimeGridState extends State<TimeGrid>
               openEventEditor(context,
                   date: p.day, startMin: p.from, endMin: math.min(p.to, 23 * 60 + 59));
             },
-            onLongPressCancel: () => setState(() => _press = null),
+            // 始まる前の長押しの取り消し（ピンチで列が作り直されたときなど）では何もしない
+            onLongPressCancel: () {
+              if (_press != null && mounted) setState(() => _press = null);
+            },
             child: SizedBox.expand(),
           ),
         ),
