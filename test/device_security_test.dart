@@ -95,6 +95,31 @@ void main() {
     expect(prefs.getString('vault.data'), isNull);
   });
 
+  test('指紋・顔: 秘密の値で開ける。違う値では開かない。PIN を変えても使える。やめれば使えない', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final kv = await Vault.setup(prefs, '123456');
+    await kv.setString('memo', 'z');
+    await kv.flush();
+    final secret = List<int>.generate(32, (i) => i);
+    final salt = Vault.newBioSalt();
+    expect(Vault.bioId(prefs), isNull);
+    await Vault.enableBio(prefs, kv, id: 'cred-1', salt: salt, secret: secret);
+    expect(Vault.bioId(prefs), 'cred-1');
+    expect(Vault.bioSalt(prefs), salt);
+
+    expect((await Vault.unlockBio(prefs, secret))?.getString('memo'), 'z');
+    expect(await Vault.unlockBio(prefs, List<int>.filled(32, 7)), isNull);
+
+    await Vault.changePin(prefs, kv, '654321');
+    expect((await Vault.unlockBio(prefs, secret))?.getString('memo'), 'z');
+
+    await Vault.disableBio(prefs);
+    expect(Vault.bioId(prefs), isNull);
+    expect(await Vault.unlockBio(prefs, secret), isNull);
+    expect((await Vault.unlock(prefs, '654321'))?.getString('memo'), 'z');
+  });
+
   testWidgets('ロック画面: 違う PIN だとエラー、正しい PIN で開く', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

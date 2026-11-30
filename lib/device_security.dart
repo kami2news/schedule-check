@@ -25,7 +25,7 @@ extension DeviceModeX on DeviceMode {
   String get label => switch (this) {
         DeviceMode.normal => 'ふつう（この端末に保存）',
         DeviceMode.shared => '共用端末（この端末に保存しない）',
-        DeviceMode.locked => 'ロック（PIN で暗号化して保存）',
+        DeviceMode.locked => 'ロック（暗号化。PIN・指紋・顔で開く）',
       };
 }
 
@@ -105,17 +105,67 @@ class Vault {
     if (wrap == null) return null;
     try {
       final pinKey = await _pinKey(pin, salt, iter);
-      final dataKey = SecretKey(await _open(pinKey, wrap));
-      final raw = prefs.getString('vault.data');
-      final data = raw == null
-          ? <String, Object>{}
-          : Map<String, Object>.from(
-              jsonDecode(utf8.decode(await _open(dataKey, raw))) as Map);
+      final kv = await _openWith(prefs, SecretKey(await _open(pinKey, wrap)));
       await prefs.remove('lock.fails');
-      return VaultKV(prefs, Vault._(dataKey), data);
+      return kv;
     } catch (_) {
       await prefs.setString('lock.fails', '${failures(prefs) + 1}');
       return null;
+    }
+  }
+
+  static Future<VaultKV> _openWith(SharedPreferences prefs, SecretKey dataKey) async {
+    final raw = prefs.getString('vault.data');
+    final data = raw == null
+        ? <String, Object>{}
+        : Map<String, Object>.from(jsonDecode(utf8.decode(await _open(dataKey, raw))) as Map);
+    return VaultKV(prefs, Vault._(dataKey), data);
+  }
+
+  // ---- 指紋・顔（パスキーの PRF で受け取る秘密の値）でも開けるようにする ----
+
+  /// 秘密の値から鍵を作る（HKDF-SHA256）
+  static Future<SecretKey> _bioKey(List<int> secret) =>
+      Hkdf(hmac: Hmac.sha256(), outputLength: 32).deriveKey(
+          secretKey: SecretKey(secret), nonce: utf8.encode('schedule-check vault'));
+
+  /// 指紋・顔で開けるようにしてあるか（パスキーの ID）
+  static String? bioId(SharedPreferences prefs) =>
+      prefs.getString('lock.bio.wrap') == null ? null : prefs.getString('lock.bio.id');
+
+  /// パスキーに渡す値（PRF の入力）。登録のたびに作り直す
+  static List<int> bioSalt(SharedPreferences prefs) =>
+      base64Decode(prefs.getString('lock.bio.salt') ?? '');
+
+  static List<int> newBioSalt() => _random(32);
+
+  /// 指紋・顔でも開けるようにする（予定の鍵を、秘密の値から作った鍵でも包む）
+  static Future<void> enableBio(SharedPreferences prefs, VaultKV kv,
+      {required String id, required List<int> salt, required List<int> secret}) async {
+    final key = await _bioKey(secret);
+    await prefs.setString('lock.bio.id', id);
+    await prefs.setString('lock.bio.salt', base64Encode(salt));
+    await prefs.setString(
+        'lock.bio.wrap', await _seal(key, await kv.vault._dataKey.extractBytes()));
+  }
+
+  /// 指紋・顔で受け取った秘密の値で開く。合わなければ null
+  static Future<VaultKV?> unlockBio(SharedPreferences prefs, List<int> secret) async {
+    final wrap = prefs.getString('lock.bio.wrap');
+    if (wrap == null) return null;
+    try {
+      final kv = await _openWith(prefs, SecretKey(await _open(await _bioKey(secret), wrap)));
+      await prefs.remove('lock.fails');
+      return kv;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 指紋・顔での解除をやめる（PIN だけに戻す）
+  static Future<void> disableBio(SharedPreferences prefs) async {
+    for (final k in ['lock.bio.id', 'lock.bio.salt', 'lock.bio.wrap']) {
+      await prefs.remove(k);
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../bio/biometric.dart';
 import '../device_security.dart';
 import '../kv.dart';
 import 'fluent.dart';
@@ -50,6 +51,42 @@ class _LockPageState extends State<LockPage> {
   final _pin = TextEditingController();
   String? _error;
   bool _busy = false;
+
+  /// 指紋・顔で開けるか（登録してあって、この端末で使える）
+  bool _bio = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (Vault.bioId(widget.prefs) != null) {
+      biometricAvailable().then((ok) {
+        if (mounted) setState(() => _bio = ok);
+      });
+    }
+  }
+
+  Future<void> _unlockBio() async {
+    if (_busy) return;
+    final id = Vault.bioId(widget.prefs);
+    if (id == null) return;
+    // Safari はボタンを押した直後でないと認証を出さないので、ほかの処理より先に呼ぶ
+    final pending = biometricSecret(id, Vault.bioSalt(widget.prefs));
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final secret = await pending;
+    final kv = secret == null ? null : await Vault.unlockBio(widget.prefs, secret);
+    if (!mounted) return;
+    if (kv == null) {
+      setState(() {
+        _busy = false;
+        _error = '指紋・顔で開けませんでした。PIN を入れてください';
+      });
+      return;
+    }
+    await widget.onUnlocked(kv);
+  }
 
   @override
   void dispose() {
@@ -117,7 +154,7 @@ class _LockPageState extends State<LockPage> {
                     Text('ロックされています',
                         textAlign: TextAlign.center, style: FlText.subtitle1),
                     SizedBox(height: 4),
-                    Text('この端末のデータは PIN で暗号化されています',
+                    Text(_bio ? 'PIN か、指紋・顔で開きます' : 'この端末のデータは暗号化されています',
                         textAlign: TextAlign.center,
                         style: FlText.caption1.copyWith(color: Fl.fg2)),
                     SizedBox(height: 16),
@@ -140,6 +177,15 @@ class _LockPageState extends State<LockPage> {
                       onPressed: _busy ? null : _unlock,
                       child: Text(_busy ? '確認しています…' : '解除'),
                     ),
+                    if (_bio) ...[
+                      SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        key: ValueKey('lock-bio'),
+                        onPressed: _busy ? null : _unlockBio,
+                        icon: FlIcon(FluentIcons.fingerprint_24_regular, size: 18),
+                        label: Text('指紋・顔で解除'),
+                      ),
+                    ],
                     SizedBox(height: 8),
                     TextButton(onPressed: _busy ? null : _forgot, child: Text('PIN を忘れた')),
                   ],
