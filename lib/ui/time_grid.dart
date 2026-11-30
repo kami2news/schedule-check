@@ -150,13 +150,20 @@ class _TimeGridState extends State<TimeGrid>
     final z0 = fromZoom ?? timeGridZoom.value;
     final o0 = fromOffset ?? (_scroll.hasClients ? _scroll.offset : 0.0);
     if (z == timeGridZoom.value) return;
+    // 高さが変わっても、位置を合わせ直すまでは「真ん中の日」を選び直さない（日付が勝手に変わらないように）
+    _zooming = true;
     setState(() => timeGridZoom.value = z);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scroll.hasClients) return;
-      final p = _scroll.position;
-      _scroll.jumpTo(((o0 + focal) * z / z0 - focal).clamp(p.minScrollExtent, p.maxScrollExtent));
+      if (_scroll.hasClients) {
+        final p = _scroll.position;
+        _scroll.jumpTo(
+            ((o0 + focal) * z / z0 - focal).clamp(p.minScrollExtent, p.maxScrollExtent));
+      }
+      _zooming = false;
     });
   }
+
+  bool _zooming = false;
 
   void _saveZoom() =>
       StoreScope.read(context).setUiValue('zoom', timeGridZoom.value.toStringAsFixed(2));
@@ -357,7 +364,7 @@ class _TimeGridState extends State<TimeGrid>
   /// 日表示: 画面の真ん中がどの日にあるかで、選択中の日を切り替える
   /// （下へ引っ張って次の日が半分を超えたら、次の日になる）
   void _onDayScroll() {
-    if (!_scroll.hasClients) return;
+    if (!_scroll.hasClients || _zooming) return;
     final pos = _scroll.position;
     final center = pos.pixels + pos.viewportDimension / 2;
     final idx = (center / _dayH).floor();
