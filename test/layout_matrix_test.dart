@@ -92,18 +92,7 @@ Future<void> _addMenu(WidgetTester tester, String label) async {
 }
 
 Future<void> _pickView(WidgetTester tester, String label) async {
-  // 狭い画面: 見出しの日付を押して出る欄の「日・2日・3日・週・月」
-  if (find.byTooltip('表示形式').evaluate().isEmpty) {
-    // 背の高い画面では見出しの下に常に出ている。低い画面では見出しの日付を押して出る欄の中
-    if (find.byKey(ValueKey('view-chips')).evaluate().isEmpty) {
-      await tester.tap(find.byKey(ValueKey('date-sheet')));
-      await tester.pumpAndSettle();
-    }
-    await tester.tap(find.descendant(
-        of: find.byKey(ValueKey('view-chips')), matching: find.text(label)));
-    await tester.pumpAndSettle();
-    return;
-  }
+  // 見出しの行の「表示形式」プルダウン（狭い画面も同じ）
   await tester.tap(find.byTooltip('表示形式'));
   await tester.pumpAndSettle();
   // 低い画面ではメニューがスクロールするので、見える位置まで動かしてから押す

@@ -702,9 +702,10 @@ void main() {
 
     await tester.pumpWidget(ScheduleApp(store: store));
     await tester.pumpAndSettle();
-    // 狭い画面の表示形式は、見出しの下に常に出ている
-    await tester.tap(find.descendant(
-        of: find.byKey(ValueKey('view-chips')), matching: find.text('週')));
+    // 狭い画面の表示形式も、見出しの行のプルダウンで選ぶ
+    await tester.tap(find.byTooltip('表示形式'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('週').last);
     await tester.pumpAndSettle();
     expect(
         find.byWidgetPredicate((w) =>
@@ -756,5 +757,35 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
     expect(find.text('保存'), findsWidgets);
+  });
+
+  testWidgets('スマホ: 表示形式は見出しのプルダウン。2 本指で縦に広げると時間の欄が拡大し、設定に残る', (tester) async {
+    final store = await _storeWithSamples();
+    store.setUiValue('view', 'day');
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    addTearDown(() => timeGridZoom.value = 1.0);
+    await tester.pumpWidget(ScheduleApp(store: store));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('表示形式'), findsOneWidget);
+    expect(find.byKey(ValueKey('view-chips')), findsNothing);
+
+    final h0 = timeGridHourHeight;
+    final c = tester.getCenter(find.byKey(ValueKey('time-zoom')));
+    final a = await tester.startGesture(c - Offset(0, 40), kind: PointerDeviceKind.touch);
+    final b = await tester.startGesture(c + Offset(0, 40), pointer: 7, kind: PointerDeviceKind.touch);
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await a.moveBy(Offset(0, -10));
+      await b.moveBy(Offset(0, 10));
+      await tester.pump();
+    }
+    await a.up();
+    await b.up();
+    await tester.pumpAndSettle();
+    expect(timeGridHourHeight, greaterThan(h0 * 1.5));
+    expect(double.parse(store.uiValue('zoom')!), greaterThan(1.5));
+    expect(tester.takeException(), isNull);
   });
 }

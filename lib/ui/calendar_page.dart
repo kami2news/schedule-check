@@ -50,48 +50,7 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
-  /// 狭い画面で、表示形式の切り替えを見出しの下に常に出すか
-  /// （高さの低い画面＝折りたたみ端末のカバー画面などでは、見出しを押して出る欄の中に入れる）
-  bool _barVisible(BuildContext context) => MediaQuery.sizeOf(context).height >= 520;
-
-  /// 狭い画面の表示形式: 日・2日・3日・週・月
-  Widget _viewChips(CalendarController c) {
-    final current = c.view == CalView.day ? 'd${c.dayCount}' : c.view.name;
-    return Padding(
-      key: ValueKey('view-chips'),
-      padding: EdgeInsets.fromLTRB(10, 0, 10, 8),
-      child: Row(
-        children: [
-          for (final (v, label) in [
-            ('d1', '日'),
-            ('d2', '2日'),
-            ('d3', '3日'),
-            ('week', '週'),
-            ('month', '月'),
-          ])
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 2),
-                child: _SegButton(
-                  label: label,
-                  selected: current == v,
-                  onTap: () {
-                    if (v.startsWith('d')) {
-                      c.setDayCount(int.parse(v.substring(1)));
-                    } else {
-                      c.setView(CalView.values.byName(v));
-                    }
-                    setState(() => _showMini = false);
-                  },
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _viewMenu(CalendarController c) {
+  Widget _viewMenu(CalendarController c, {bool compact = false}) {
     Widget item(String label, bool on) => Row(
           children: [
             SizedBox(
@@ -131,7 +90,7 @@ class _CalendarPageState extends State<CalendarPage> {
       ],
       child: Container(
         height: Fl.target,
-        padding: EdgeInsets.symmetric(horizontal: 12),
+        padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
         decoration: BoxDecoration(
           color: Fl.bg1,
           border: Border.all(color: Fl.stroke1),
@@ -250,6 +209,10 @@ class _CalendarPageState extends State<CalendarPage> {
           ],
           Expanded(child: Align(alignment: Alignment.centerLeft, child: title)),
           if (compact) ...[
+            // 表示形式（日・2日…7日・週・月）は見出しの行のプルダウンで選ぶ
+            SizedBox(width: 6),
+            _viewMenu(c, compact: true),
+            SizedBox(width: 4),
             // 「今日」は今日から離れたときだけ（狭い画面の見出しは 日付▼・…・＋ を基本にする）
             if (!_showsToday(c)) todayButton,
             // スマホの幅（480px 未満）では矢印を省き、日付と追加のボタンを優先する
@@ -398,7 +361,6 @@ class _CalendarPageState extends State<CalendarPage> {
         return Column(
           children: [
             _header(context, c),
-            if (widget.compact && _barVisible(context)) _viewChips(c),
             // ほかの人の予定を仮に置いて比べているとき
             CompareBanner(),
             Divider(height: 1),
@@ -437,7 +399,6 @@ class _CalendarPageState extends State<CalendarPage> {
                             child: Column(
                               children: [
                                 SizedBox(height: 4),
-                                if (!_barVisible(context)) _viewChips(c),
                                 MiniMonth(controller: c),
                                 Divider(height: 1),
                                 SizedBox(height: 4),
@@ -456,40 +417,6 @@ class _CalendarPageState extends State<CalendarPage> {
           ],
         );
       },
-    );
-  }
-}
-
-/// 表示形式の切り替えボタン（選択中は紺の地に白）
-class _SegButton extends StatelessWidget {
-  const _SegButton({required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? Fl.brand : Fl.bg1,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Fl.r4),
-          side: BorderSide(color: selected ? Fl.brand : Fl.stroke1),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(Fl.r4),
-          child: SizedBox(
-            height: Fl.target,
-            child: Center(
-              child: Text(label,
-                  style: FlText.body1Strong.copyWith(color: selected ? Colors.white : Fl.fg1)),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

@@ -17,8 +17,13 @@ import 'fluent_extras.dart';
 import 'layout.dart';
 import 'widgets.dart';
 
-/// 1時間の高さ（KM1 の TimeGrid: スマホ 64px、PC 56px）
-double get timeGridHourHeight => Fl.touch ? 64 : 56;
+/// 時間の向き（縦）の拡大率。2 本指で縦に広げる・狭める（PC はトラックパッドのピンチか Ctrl+ホイール）
+final ValueNotifier<double> timeGridZoom = ValueNotifier(1.0);
+const double kTimeGridZoomMin = 0.5;
+const double kTimeGridZoomMax = 3.0;
+
+/// 1時間の高さ（KM1 の TimeGrid: スマホ 64px、PC 56px）× 拡大率
+double get timeGridHourHeight => (Fl.touch ? 64 : 56) * timeGridZoom.value;
 double get _hourH => timeGridHourHeight;
 const double _gutter = 48;
 
@@ -135,9 +140,86 @@ class _TimeGridState extends State<TimeGrid>
 
   int get _stride => widget.stride;
 
+  // ---- 縦の拡大縮小（2 本指のピンチ） ----
+  final Map<int, Offset> _touches = {};
+  ({double span, double zoom, double focal, double offset})? _pinch;
+
+  /// 拡大率を変える。[focal]（縦の欄の中の位置）にある時刻が動かないようにスクロールも合わせる
+  void _zoomTo(double z, double focal, {double? fromZoom, double? fromOffset}) {
+    z = z.clamp(kTimeGridZoomMin, kTimeGridZoomMax);
+    final z0 = fromZoom ?? timeGridZoom.value;
+    final o0 = fromOffset ?? (_scroll.hasClients ? _scroll.offset : 0.0);
+    if (z == timeGridZoom.value) return;
+    setState(() => timeGridZoom.value = z);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      final p = _scroll.position;
+      _scroll.jumpTo(((o0 + focal) * z / z0 - focal).clamp(p.minScrollExtent, p.maxScrollExtent));
+    });
+  }
+
+  void _saveZoom() =>
+      StoreScope.read(context).setUiValue('zoom', timeGridZoom.value.toStringAsFixed(2));
+
+  void _onTouchDown(PointerDownEvent e) {
+    if (e.kind != PointerDeviceKind.touch) return;
+    _touches[e.pointer] = e.localPosition;
+    if (_touches.length == 2) {
+      final ps = _touches.values.toList();
+      _pinch = (
+        span: math.max(24, (ps[0].dy - ps[1].dy).abs()),
+        zoom: timeGridZoom.value,
+        focal: (ps[0].dy + ps[1].dy) / 2,
+        offset: _scroll.hasClients ? _scroll.offset : 0.0,
+      );
+      setState(() {}); // 縦のスクロールを止める
+    }
+  }
+
+  void _onTouchMove(PointerMoveEvent e) {
+    if (!_touches.containsKey(e.pointer)) return;
+    _touches[e.pointer] = e.localPosition;
+    final p = _pinch;
+    if (p == null || _touches.length != 2) return;
+    final ps = _touches.values.toList();
+    final span = math.max(24.0, (ps[0].dy - ps[1].dy).abs());
+    _zoomTo(p.zoom * span / p.span, p.focal, fromZoom: p.zoom, fromOffset: p.offset);
+  }
+
+  void _onTouchUp(PointerEvent e) {
+    _touches.remove(e.pointer);
+    if (_pinch != null && _touches.length < 2) {
+      setState(() => _pinch = null);
+      _saveZoom();
+    }
+  }
+
+  /// PC: トラックパッドのピンチ（Web では拡大の合図）と Ctrl+ホイール
+  void _onZoomSignal(PointerSignalEvent e) {
+    double? factor;
+    if (e is PointerScaleEvent) {
+      factor = e.scale;
+    } else if (e is PointerScrollEvent &&
+        (HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed) &&
+        e.scrollDelta.dy != 0) {
+      factor = math.exp(-e.scrollDelta.dy / 300);
+    }
+    if (factor == null) return;
+    final f = factor;
+    GestureBinding.instance.pointerSignalResolver.register(e, (_) {
+      _zoomTo(timeGridZoom.value * f, e.localPosition.dy);
+      _saveTimer?.cancel();
+      _saveTimer = Timer(const Duration(milliseconds: 400), _saveZoom);
+    });
+  }
+
+  Timer? _saveTimer;
+
   @override
   void initState() {
     super.initState();
+    final saved = double.tryParse(StoreScope.read(context).uiValue('zoom') ?? '');
+    timeGridZoom.value = (saved ?? 1.0).clamp(kTimeGridZoomMin, kTimeGridZoomMax);
     _anchor = widget.days.first;
     _scroll = ScrollController(
       initialScrollOffset: (_isDay ? _span * _dayH : 0) + 7 * _hourH - 12,
@@ -343,6 +425,7 @@ class _TimeGridState extends State<TimeGrid>
   @override
   void dispose() {
     _scroll.removeListener(_onDayScroll);
+    _saveTimer?.cancel();
     _scroll.dispose();
     _hScroll.dispose();
     _idle?.cancel();
@@ -1028,10 +1111,19 @@ class _TimeGridState extends State<TimeGrid>
             ),
           Divider(height: 1),
           Expanded(
-            child: _isDay
+            // 2 本指で縦に広げる・狭めると、時間の欄が拡大・縮小する
+            child: Listener(
+              key: ValueKey('time-zoom'),
+              onPointerDown: _onTouchDown,
+              onPointerMove: _onTouchMove,
+              onPointerUp: _onTouchUp,
+              onPointerCancel: _onTouchUp,
+              onPointerSignal: _onZoomSignal,
+              child: _isDay
                 // 前後の日（週）を縦に続けて並べ、スクロールだけで日をまたげるようにする
                 ? ListView.builder(
                     controller: _scroll,
+                    physics: _pinch != null ? NeverScrollableScrollPhysics() : null,
                     itemExtent: _dayH,
                     itemCount: 2 * _span + 1,
                     // 1段下がるごとに stride 日ずつずれる。各列はそのまま自分の翌日へ続く
@@ -1041,8 +1133,10 @@ class _TimeGridState extends State<TimeGrid>
                   )
                 : SingleChildScrollView(
                     controller: _scroll,
+                    physics: _pinch != null ? NeverScrollableScrollPhysics() : null,
                     child: _slab(context, days.first, today),
                   ),
+            ),
           ),
         ],
       );
