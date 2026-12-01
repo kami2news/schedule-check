@@ -30,6 +30,7 @@ import 'ui/sharing_page.dart';
 import 'ui/sidebar.dart';
 import 'ui/swipe_guard.dart';
 import 'ui/todo_panel.dart';
+import 'ui/help_page.dart';
 import 'ui/update_banner.dart';
 import 'update/update_service.dart';
 import 'ui/web_insets.dart';
@@ -336,10 +337,18 @@ class _HomeShellState extends State<HomeShell> {
                 SizedBox(width: 8),
                 FlAccountButton(onDark: true),
                 FlThemeButton(onDark: true),
+                // 使い方（トリセツ）
+                IconButton(
+                  tooltip: '使い方',
+                  onPressed: () => openHelp(context),
+                  icon: FlIcon(FluentIcons.question_circle_24_regular,
+                      size: 20, color: Colors.white),
+                ),
               ]),
             ),
-            // 新しいバージョンのお知らせ
+            // 新しいバージョンのお知らせ・初めての人への案内
             UpdateBanner(),
+            FirstRunBanner(),
             Expanded(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(0, 8, 8, 8),
@@ -382,8 +391,9 @@ class _HomeShellState extends State<HomeShell> {
       backgroundColor: Fl.wall,
       body: SafeArea(
         child: Column(children: [
-          // 新しいバージョンのお知らせ（見出しの上）
+          // 新しいバージョンのお知らせ・初めての人への案内（見出しの上）
           UpdateBanner(),
+          FirstRunBanner(),
           Expanded(child: Stack(children: [
           Positioned.fill(child: IndexedStack(
           index: _tab,

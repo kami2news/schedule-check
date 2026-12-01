@@ -7,6 +7,7 @@ import '../sync/account.dart';
 import 'sharing_page.dart';
 import 'account_page.dart';
 import 'device_section.dart';
+import 'help_page.dart';
 import 'update_banner.dart';
 import 'edit_pages.dart';
 import 'fluent.dart';
@@ -96,7 +97,16 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
         ),
-        SizedBox(height: 8),
+        SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: ValueKey('open-help'),
+            onPressed: () => openHelp(context),
+            icon: FlIcon(FluentIcons.question_circle_24_regular, size: 16),
+            label: Text('使い方を見る'),
+          ),
+        ),
 
         // ---- 表示 ----
         section('表示'),

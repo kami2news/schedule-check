@@ -380,6 +380,13 @@ class AppStore extends ChangeNotifier {
   void setUiValue(String key, String value) =>
       _prefs.setString('ui.$key', value);
 
+  /// 「使い方」の案内を見た（初めての人への帯を閉じる）
+  bool get helpSeen => uiValue('help.seen') == '1';
+  void markHelpSeen() {
+    setUiValue('help.seen', '1');
+    notifyListeners();
+  }
+
   void setThemeMode(String mode) {
     _prefs.setString('themeMode', mode);
     _settingsChanged();

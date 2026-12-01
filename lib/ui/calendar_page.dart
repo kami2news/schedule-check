@@ -12,6 +12,7 @@ import 'fluent.dart';
 import 'fluent_extras.dart';
 import 'import_page.dart' show openImport;
 import 'mini_month.dart';
+import 'help_page.dart';
 import 'settings_page.dart';
 import 'sticky_layer.dart';
 import 'sidebar.dart';
@@ -253,6 +254,8 @@ class _CalendarPageState extends State<CalendarPage> {
                     if (m != null) store.setThemeMode(m.name);
                   case 'settings':
                     openSettings(context);
+                  case 'help':
+                    openHelp(context);
                 }
               },
               itemBuilder: (_) => [
@@ -262,6 +265,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   ('account', FluentIcons.person_24_regular, 'アカウント'),
                   ('theme', FluentIcons.weather_moon_24_regular, '表示テーマ'),
                   ('settings', FluentIcons.settings_24_regular, '設定'),
+                  ('help', FluentIcons.question_circle_24_regular, '使い方'),
                 ])
                   PopupMenuItem<String>(
                     value: v,
