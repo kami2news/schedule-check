@@ -262,7 +262,10 @@ class FirstRunBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    if (store.helpSeen) return SizedBox.shrink();
+    // 出すのは、まだ予定もタスクも無い（本当に初めての）ときだけ
+    if (store.helpSeen || store.events.isNotEmpty || store.tasks.isNotEmpty) {
+      return SizedBox.shrink();
+    }
     void seen() => store.markHelpSeen();
     return Container(
       key: ValueKey('first-run-banner'),
@@ -287,7 +290,7 @@ class FirstRunBanner extends StatelessWidget {
           child: Text('使い方を見る'),
         ),
         IconButton(
-          tooltip: '閉じる',
+          tooltip: '案内を閉じる',
           onPressed: seen,
           icon: FlIcon(FluentIcons.dismiss_24_regular, size: 18),
         ),

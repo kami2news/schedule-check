@@ -63,7 +63,7 @@ void main() {
       child: MaterialApp(theme: buildFluentTheme(), home: Scaffold(body: FirstRunBanner())),
     ));
     expect(find.byKey(ValueKey('first-run-banner')), findsOneWidget);
-    await tester.tap(find.byTooltip('閉じる'));
+    await tester.tap(find.byTooltip('案内を閉じる'));
     await tester.pump();
     expect(find.byKey(ValueKey('first-run-banner')), findsNothing);
     expect(store.helpSeen, isTrue);
