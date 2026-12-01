@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../help_content.dart';
 import 'fluent.dart';
 import '../store.dart';
-import 'fluent_extras.dart';
+import 'edit_pages.dart' show showFlDialogOrPage;
 
 /// 「使い方」を開く。[chapter] を渡すと、その章を開いた状態で出す
 Future<void> openHelp(BuildContext context, {String? chapter}) {
