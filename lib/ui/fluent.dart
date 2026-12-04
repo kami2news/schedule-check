@@ -5,11 +5,9 @@ import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
-import '../km1/km1_icons_b.dart';
-import '../km1/km1_theme.dart';
+import 'package:km1/km1.dart';
 
-export '../km1/km1_icons_b.dart';
-export '../km1/km1_theme.dart';
+export 'package:km1/km1.dart';
 
 /// 色のトークン一式（ライト／ダーク）。KM1 の Km1Colors から作る（[FlPalette.fromKm1]）。
 class FlPalette {
@@ -73,7 +71,7 @@ class FlPalette {
   final Color topBar;
   final Color subtleHover, subtlePressed;
 
-  /// KM1 の意味づけトークン（Km1Colors）からパレットを作る。値の正は lib/km1/km1_theme.dart。
+  /// KM1 の意味づけトークン（Km1Colors）からパレットを作る。値の正は KM1 のパッケージ（package:km1）。
   /// アプリ独自の面（bg5・bg6・上部バーなど）だけここで足す。
   factory FlPalette.fromKm1(Km1Colors k, Brightness b,
       {bool soft = false, bool gray = false, Color? wall, Color? side, Color? sidePane}) {

@@ -12,7 +12,13 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   # Material の部品（Flutter 本体から分離された公式パッケージ）
-  material_ui: ^1.11.0
+  material_ui: ^1.12.0
+  # KM1 デザインシステム（テーマ・部品・アイコン）。値と部品の正本は KM1 のリポジトリ
+  km1:
+    git:
+      url: https://github.com/kami2news/km1-design-system
+      path: flutter/km1
+      ref: km1-flutter-v1.4.0
   # Microsoft 公式の Fluent System Icons
   fluentui_system_icons: ^1.1.270
   shared_preferences: ^2.2.3
@@ -44,7 +50,3 @@ flutter:
           weight: 400
         - asset: assets/fonts/NotoSansJP-Latin-600.ttf
           weight: 600
-    # KM1 のアイコン（KM1-ICO-001。lib/km1/km1_icons.dart。形は Fluent System Icons, MIT）
-    - family: KM1Icons
-      fonts:
-        - asset: assets/fonts/KM1Icons.ttf
