@@ -494,6 +494,12 @@ class _EventEditPageState extends State<EventEditPage> {
     if (ok && mounted) Navigator.of(context).pop();
   }
 
+  /// まとまりの見出し（KM1 D65: 見出しの下に紺の太い罫）/ group heading over a navy rule
+  Widget _groupHead(String title, {bool first = false}) => Padding(
+        padding: EdgeInsets.only(top: first ? 0 : Km1Space.xl, bottom: Km1Space.md),
+        child: Km1SettingGroup(title: title, children: const []),
+      );
+
   @override
   Widget build(BuildContext context) {
     return FlEditorFrame(
@@ -519,6 +525,7 @@ class _EventEditPageState extends State<EventEditPage> {
               ),
             ]),
           ),
+        _groupHead('予定', first: true),
         FlField(
           label: 'タイトル',
           child: FlTextField(
@@ -570,6 +577,7 @@ class _EventEditPageState extends State<EventEditPage> {
             ],
           );
         }),
+        _groupHead('日時'),
         FlField(
           label: '日付',
           child: FlPickerField(
@@ -616,34 +624,36 @@ class _EventEditPageState extends State<EventEditPage> {
               _revalidate();
             }),
           ),
+        // 開始〜終了を 1 行に（KM1 D65。欄の幅は中身に合わせる）
         if (!_allDay)
           Padding(
             padding: EdgeInsets.only(top: 4, bottom: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: FlField(
-                    label: '開始',
-                    child: FlPickerField(
-                      icon: FluentIcons.clock_24_regular,
-                      text: fmtMin(_start),
-                      onTap: _chooseStart,
-                    ),
+            child: Km1FieldRow(children: [
+              Km1FieldRowItem(
+                width: Km1FieldRowItem.time,
+                child: FlField(
+                  label: '開始',
+                  child: FlPickerField(
+                    icon: FluentIcons.clock_24_regular,
+                    text: fmtMin(_start),
+                    onTap: _chooseStart,
                   ),
                 ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: FlField(
-                    label: '終了',
-                    child: FlPickerField(
-                      icon: FluentIcons.clock_24_regular,
-                      text: fmtMin(_end),
-                      onTap: _chooseEnd,
-                    ),
+              ),
+              // FlField は下に 12 の余白を持つので、区切りも同じだけ持ち上げる / match FlField's bottom gap
+              Km1FieldRowItem(child: Padding(padding: EdgeInsets.only(bottom: 12), child: Km1FieldRowItem.separator('〜').child)),
+              Km1FieldRowItem(
+                width: Km1FieldRowItem.time,
+                child: FlField(
+                  label: '終了',
+                  child: FlPickerField(
+                    icon: FluentIcons.clock_24_regular,
+                    text: fmtMin(_end),
+                    onTap: _chooseEnd,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ]),
           ),
         // 終了日（日をまたぐ予定・数日にわたる予定）
         FlField(
@@ -699,7 +709,7 @@ class _EventEditPageState extends State<EventEditPage> {
             newId: () => StoreScope.read(context).newId(),
             onChanged: () => setState(() {}),
           ),
-        SizedBox(height: 8),
+        _groupHead('通知・場所・メモ'),
         ReminderListField(
           values: _reminders,
           allDay: _allDay,
