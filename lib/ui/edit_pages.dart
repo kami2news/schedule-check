@@ -26,6 +26,7 @@ Future<void> showFlDialogOrPage(
   BuildContext context, {
   required String title,
   required WidgetBuilder builder,
+  double maxWidth = 520,
 }) {
   Widget frame(BuildContext ctx) => Material(
         color: Fl.bg1,
@@ -52,7 +53,7 @@ Future<void> showFlDialogOrPage(
       );
   if (useDialog(context)) {
     return showFlDialog<void>(context,
-        child: Builder(builder: frame), maxHeight: 680);
+        child: Builder(builder: frame), maxWidth: maxWidth, maxHeight: 680);
   }
   return Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (ctx) => frame(ctx)));
@@ -1560,9 +1561,13 @@ class ReminderField extends StatefulWidget {
       required this.allDay,
       required this.onChanged,
       this.label = '通知',
-      this.showNote = true});
+      this.showNote = true,
+      this.bare = false});
 
   final String label;
+
+  /// 見出しを付けず、選ぶ欄だけを返す（設定の一覧の行の右に置くとき。KM1 D64）
+  final bool bare;
 
   /// 通知の届き方の説明を下に出すか
   final bool showNote;
@@ -1608,9 +1613,7 @@ class _ReminderFieldState extends State<ReminderField> {
             'default' => 'ブラウザの通知を許可すると、別のタブを見ていても届きます',
             _ => 'アプリを開いている間に、画面内でお知らせします',
           };
-    return FlField(
-      label: widget.label,
-      child: Column(
+    final field = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FlDropdown<int>(
@@ -1629,8 +1632,8 @@ class _ReminderFieldState extends State<ReminderField> {
               child: Text(note, style: FlText.caption1.copyWith(color: Fl.fg3)),
             ),
         ],
-      ),
-    );
+      );
+    return widget.bare ? field : FlField(label: widget.label, child: field);
   }
 }
 

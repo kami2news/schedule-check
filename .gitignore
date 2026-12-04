@@ -8,3 +8,4 @@ pubspec.lock
 *.iml
 .DS_Store
 server/node_modules/
+test/shots/
