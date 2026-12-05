@@ -349,37 +349,34 @@ class _HomeShellState extends State<HomeShell> {
             // 新しいバージョンのお知らせ・初めての人への案内
             UpdateBanner(),
             FirstRunBanner(),
+            // 1 枚の面（KM1 の外枠 D63 と同じ）: 左の列・カレンダー・To Do をカードにせず、線で区切る
+            // （2026-12-05、案 A。前は灰色の地に白いカードを並べていた）
             Expanded(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(0, 8, 8, 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: 264,
-                      child: Column(children: [
-                        Expanded(
-                          child: CalendarSidebar(
-                              controller: cal, onImport: _openImport),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
-                          child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: _VersionText()),
-                        ),
-                      ]),
-                    ),
-                    Expanded(
-                      child: FlPane(color: Fl.wall, child: CalendarPage(controller: cal)),
-                    ),
-                    SizedBox(width: 8),
-                    SizedBox(
-                      width: 340,
-                      child: FlPane(color: Fl.sidePane, child: TodoPanel()),
-                    ),
-                  ],
-                ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    width: 264,
+                    decoration: BoxDecoration(
+                        color: Fl.side, border: Border(right: BorderSide(color: Fl.stroke2))),
+                    child: Column(children: [
+                      Expanded(
+                        child: CalendarSidebar(controller: cal, onImport: _openImport),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                        child: Align(alignment: Alignment.centerLeft, child: _VersionText()),
+                      ),
+                    ]),
+                  ),
+                  Expanded(child: ColoredBox(color: Fl.bg1, child: CalendarPage(controller: cal))),
+                  Container(
+                    width: 340,
+                    decoration: BoxDecoration(
+                        color: Fl.bg1, border: Border(left: BorderSide(color: Fl.stroke2))),
+                    child: TodoPanel(),
+                  ),
+                ],
               ),
             ),
           ],
