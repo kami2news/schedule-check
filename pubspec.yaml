@@ -18,7 +18,7 @@ dependencies:
     git:
       url: https://github.com/kami2news/km1-design-system
       path: flutter/km1
-      ref: km1-flutter-v1.4.0
+      ref: a20d738bf12164d03bf27cce6da596ebbd7c3edb  # km1-flutter-v1.5.0 のタグを作ったら、タグの名前に替える
   # Microsoft 公式の Fluent System Icons
   fluentui_system_icons: ^1.1.270
   shared_preferences: ^2.2.3
