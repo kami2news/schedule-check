@@ -157,6 +157,7 @@ class SettingsPage extends StatelessWidget {
             description: '土曜は青、日曜は赤で表示します。',
             switchValue: store.weekendColors,
             onSwitch: store.setWeekendColors,
+            switchBuilder: _flSwitch,
           ),
         ]),
         SizedBox(height: Km1Space.xxxl),
@@ -198,6 +199,7 @@ class SettingsPage extends StatelessWidget {
                 : 'ログインして「この端末で受け取る」にすると使えます。',
             switchValue: store.digestOn,
             onSwitch: (v) => store.setDigest(on: v),
+            switchBuilder: _flSwitch,
           ),
           if (store.digestOn)
             Km1SettingRow(
@@ -251,3 +253,7 @@ class SettingsPage extends StatelessWidget {
     );
   }
 }
+
+/// 設定の行のスイッチは、アプリのほかの場所と同じ FlSwitch の絵にする（KM1 の Km1SettingRow.switchBuilder）
+Widget _flSwitch(bool value, ValueChanged<bool>? onChanged) =>
+    FlSwitch(value: value, onChanged: onChanged ?? (_) {});
