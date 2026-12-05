@@ -74,33 +74,17 @@ class CalendarSidebar extends StatelessWidget {
 }
 
 /// 左の列のまとまり（小さなカレンダー・マイカレンダー・操作）。
-/// どのテーマでも同じ組み立て（位置・間隔をテーマで変えない）: 左の列の地（Fl.side）の上に
-/// 明るいカード（bg1、角丸 8、To Do のカードと同じ shadow2）を並べ、間は 8px。
-/// グレーでは地が濃いので、文字は明るいカードの上で読ませる形になる
+/// KM1 の外枠（D63）に合わせ、カードで囲まず、まとまりの間に細い罫を引く（2026-12-05、案 A「1 枚の面」）
 List<Widget> _groups(List<List<Widget>> groups) {
   final out = <Widget>[];
   for (var i = 0; i < groups.length; i++) {
-    if (i > 0) out.add(SizedBox(height: 8));
-    out.add(Padding(
-      padding: EdgeInsets.symmetric(horizontal: 8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(Fl.r8),
-          boxShadow: Fl.shadow2,
-        ),
-        child: Material(
-          color: Fl.bg1,
-          clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.circular(Fl.r8),
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: groups[i]),
-          ),
-        ),
-      ),
-    ));
+    if (i > 0) {
+      out.add(Padding(
+        padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Divider(height: 1, thickness: 1, color: Fl.stroke2),
+      ));
+    }
+    out.add(Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: groups[i]));
   }
   return out;
 }

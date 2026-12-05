@@ -26,6 +26,7 @@ Future<void> showFlDialogOrPage(
   BuildContext context, {
   required String title,
   required WidgetBuilder builder,
+  double maxWidth = 520,
 }) {
   Widget frame(BuildContext ctx) => Material(
         color: Fl.bg1,
@@ -52,7 +53,7 @@ Future<void> showFlDialogOrPage(
       );
   if (useDialog(context)) {
     return showFlDialog<void>(context,
-        child: Builder(builder: frame), maxHeight: 680);
+        child: Builder(builder: frame), maxWidth: maxWidth, maxHeight: 680);
   }
   return Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (ctx) => frame(ctx)));
@@ -493,6 +494,12 @@ class _EventEditPageState extends State<EventEditPage> {
     if (ok && mounted) Navigator.of(context).pop();
   }
 
+  /// まとまりの見出し（KM1 D65: 見出しの下に紺の太い罫）/ group heading over a navy rule
+  Widget _groupHead(String title, {bool first = false}) => Padding(
+        padding: EdgeInsets.only(top: first ? 0 : Km1Space.xl, bottom: Km1Space.md),
+        child: Km1SettingGroup(title: title, children: const []),
+      );
+
   @override
   Widget build(BuildContext context) {
     return FlEditorFrame(
@@ -518,6 +525,7 @@ class _EventEditPageState extends State<EventEditPage> {
               ),
             ]),
           ),
+        _groupHead('予定', first: true),
         FlField(
           label: 'タイトル',
           child: FlTextField(
@@ -569,6 +577,7 @@ class _EventEditPageState extends State<EventEditPage> {
             ],
           );
         }),
+        _groupHead('日時'),
         FlField(
           label: '日付',
           child: FlPickerField(
@@ -615,34 +624,36 @@ class _EventEditPageState extends State<EventEditPage> {
               _revalidate();
             }),
           ),
+        // 開始〜終了を 1 行に（KM1 D65。欄の幅は中身に合わせる）
         if (!_allDay)
           Padding(
             padding: EdgeInsets.only(top: 4, bottom: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: FlField(
-                    label: '開始',
-                    child: FlPickerField(
-                      icon: FluentIcons.clock_24_regular,
-                      text: fmtMin(_start),
-                      onTap: _chooseStart,
-                    ),
+            child: Km1FieldRow(children: [
+              Km1FieldRowItem(
+                width: Km1FieldRowItem.time,
+                child: FlField(
+                  label: '開始',
+                  child: FlPickerField(
+                    icon: FluentIcons.clock_24_regular,
+                    text: fmtMin(_start),
+                    onTap: _chooseStart,
                   ),
                 ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: FlField(
-                    label: '終了',
-                    child: FlPickerField(
-                      icon: FluentIcons.clock_24_regular,
-                      text: fmtMin(_end),
-                      onTap: _chooseEnd,
-                    ),
+              ),
+              // FlField は下に 12 の余白を持つので、区切りも同じだけ持ち上げる / match FlField's bottom gap
+              Km1FieldRowItem(child: Padding(padding: EdgeInsets.only(bottom: 12), child: Km1FieldRowItem.separator('〜').child)),
+              Km1FieldRowItem(
+                width: Km1FieldRowItem.time,
+                child: FlField(
+                  label: '終了',
+                  child: FlPickerField(
+                    icon: FluentIcons.clock_24_regular,
+                    text: fmtMin(_end),
+                    onTap: _chooseEnd,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ]),
           ),
         // 終了日（日をまたぐ予定・数日にわたる予定）
         FlField(
@@ -698,7 +709,7 @@ class _EventEditPageState extends State<EventEditPage> {
             newId: () => StoreScope.read(context).newId(),
             onChanged: () => setState(() {}),
           ),
-        SizedBox(height: 8),
+        _groupHead('通知・場所・メモ'),
         ReminderListField(
           values: _reminders,
           allDay: _allDay,
@@ -1560,9 +1571,13 @@ class ReminderField extends StatefulWidget {
       required this.allDay,
       required this.onChanged,
       this.label = '通知',
-      this.showNote = true});
+      this.showNote = true,
+      this.bare = false});
 
   final String label;
+
+  /// 見出しを付けず、選ぶ欄だけを返す（設定の一覧の行の右に置くとき。KM1 D64）
+  final bool bare;
 
   /// 通知の届き方の説明を下に出すか
   final bool showNote;
@@ -1608,9 +1623,7 @@ class _ReminderFieldState extends State<ReminderField> {
             'default' => 'ブラウザの通知を許可すると、別のタブを見ていても届きます',
             _ => 'アプリを開いている間に、画面内でお知らせします',
           };
-    return FlField(
-      label: widget.label,
-      child: Column(
+    final field = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           FlDropdown<int>(
@@ -1629,8 +1642,8 @@ class _ReminderFieldState extends State<ReminderField> {
               child: Text(note, style: FlText.caption1.copyWith(color: Fl.fg3)),
             ),
         ],
-      ),
-    );
+      );
+    return widget.bare ? field : FlField(label: widget.label, child: field);
   }
 }
 

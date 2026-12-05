@@ -19,6 +19,8 @@ Future<void> openSettings(BuildContext context) {
   return showFlDialogOrPage(
     context,
     title: '設定',
+    // 設定の一覧は 1 行に名前と操作を並べるので、ふつうのダイアログより広くする（KM1 D64）
+    maxWidth: 640,
     builder: (_) => SettingsPage(),
   );
 }
@@ -32,31 +34,21 @@ class SettingsPage extends StatelessWidget {
     final acc = AccountScope.of(context);
     final periods = store.periods;
 
-    Widget section(String title, {String? note}) => Padding(
-          padding: EdgeInsets.only(top: 8, bottom: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: FlText.subtitle2),
-              if (note != null) ...[
-                SizedBox(height: 2),
-                Text(note, style: FlText.caption1.copyWith(color: Fl.fg3)),
-              ],
-            ],
-          ),
-        );
-    Widget divider() => Padding(
-          padding: EdgeInsets.symmetric(vertical: 12),
-          child: Divider(),
+    // 設定の行の右に置く選ぶ欄の幅 / width of a control at the right of a settings row
+    Widget ctl(Widget w) => SizedBox(width: 240, child: w);
+    // まとまりの見出しのすぐ下の説明 / note under a group heading
+    Widget note(String t) => Padding(
+          padding: EdgeInsets.only(top: Km1Space.sm, bottom: Km1Space.md),
+          child: Text(t, style: FlText.caption1.copyWith(color: Fl.fg3)),
         );
 
-    Widget def(String kind, String label, bool allDay) => ReminderField(
-          label: label,
+    Widget def(String kind, bool allDay) => ctl(ReminderField(
           value: store.defaultReminder(kind),
           allDay: allDay,
           showNote: false,
+          bare: true,
           onChanged: (v) => store.setDefaultReminder(kind, v),
-        );
+        ));
 
     return ListView(
       padding: EdgeInsets.fromLTRB(24, 4, 24, 24),
@@ -108,142 +100,151 @@ class SettingsPage extends StatelessWidget {
           ),
         ),
 
-        // ---- 表示 ----
-        section('表示'),
-        FlField(
-          label: 'テーマ',
-          child: FlDropdown<FlThemeMode>(
-            items: FlThemeMode.values,
-            value: FlThemeMode.values.firstWhere((m) => m.name == store.themeMode,
-                orElse: () => FlThemeMode.system),
-            labelOf: (m) => m.label,
-            leadingOf: (m) => FlIcon(
-                switch (m) {
-                  FlThemeMode.system => FluentIcons.desktop_24_regular,
-                  FlThemeMode.light => FluentIcons.weather_sunny_24_regular,
-                  FlThemeMode.gray => FluentIcons.weather_partly_cloudy_day_24_regular,
-                  FlThemeMode.dark => FluentIcons.weather_moon_24_regular,
-                },
-                size: 16,
-                color: Fl.fg2),
-            onChanged: (m) => store.setThemeMode(m.name),
+        // 設定の一覧（KM1 D64）: まとまりは見出しの下の紺の太い罫、1 行ずつ左に名前と説明、右に操作
+        SizedBox(height: Km1Space.xl),
+        Km1SettingGroup(title: '表示', children: [
+          Km1SettingRow(
+            title: 'テーマ',
+            control: ctl(FlDropdown<FlThemeMode>(
+              items: FlThemeMode.values,
+              value: FlThemeMode.values.firstWhere((m) => m.name == store.themeMode,
+                  orElse: () => FlThemeMode.system),
+              labelOf: (m) => m.label,
+              leadingOf: (m) => FlIcon(
+                  switch (m) {
+                    FlThemeMode.system => FluentIcons.desktop_24_regular,
+                    FlThemeMode.light => FluentIcons.weather_sunny_24_regular,
+                    FlThemeMode.gray => FluentIcons.weather_partly_cloudy_day_24_regular,
+                    FlThemeMode.dark => FluentIcons.weather_moon_24_regular,
+                  },
+                  size: 16,
+                  color: Fl.fg2),
+              onChanged: (m) => store.setThemeMode(m.name),
+            )),
           ),
-        ),
-        // システムに合わせるとき、明るい側をライトにするかグレーにするか
-        if (store.themeMode == FlThemeMode.system.name)
-          FlField(
-            label: 'システムが明るいときの色',
-            child: FlDropdown<bool>(
-              items: const [false, true],
-              value: store.systemLightGray,
-              labelOf: (v) => v ? 'グレー' : 'ライト',
-              onChanged: store.setSystemLightGray,
+          // システムに合わせるとき、明るい側をライトにするかグレーにするか
+          if (store.themeMode == FlThemeMode.system.name)
+            Km1SettingRow(
+              title: 'システムが明るいときの色',
+              control: ctl(FlDropdown<bool>(
+                items: const [false, true],
+                value: store.systemLightGray,
+                labelOf: (v) => v ? 'グレー' : 'ライト',
+                onChanged: store.setSystemLightGray,
+              )),
             ),
+          Km1SettingRow(
+            title: 'ライトテーマの明るさ',
+            description: '「やわらかめ」は白を抑えた灰色で、目が疲れにくくなります。',
+            control: ctl(FlDropdown<bool>(
+              items: const [true, false],
+              value: store.softLight,
+              labelOf: (v) => v ? 'やわらかめ' : '標準（白）',
+              onChanged: store.setSoftLight,
+            )),
           ),
-        FlField(
-          label: 'ライトテーマの明るさ',
-          child: FlDropdown<bool>(
-            items: const [true, false],
-            value: store.softLight,
-            labelOf: (v) => v ? 'やわらかめ（白を抑えた灰色・目が疲れにくい）' : '標準（白）',
-            onChanged: store.setSoftLight,
+          Km1SettingRow(
+            title: '週の始まり',
+            control: ctl(FlDropdown<bool>(
+              items: const [true, false],
+              value: store.weekStartsSunday,
+              labelOf: (v) => v ? '日曜日' : '月曜日',
+              onChanged: store.setWeekStartsSunday,
+            )),
           ),
-        ),
-        FlField(
-          label: '週の始まり',
-          child: FlDropdown<bool>(
-            items: const [true, false],
-            value: store.weekStartsSunday,
-            labelOf: (v) => v ? '日曜日' : '月曜日',
-            onChanged: store.setWeekStartsSunday,
+          Km1SettingRow(
+            title: '土日を色分けする',
+            description: '土曜は青、日曜は赤で表示します。',
+            switchValue: store.weekendColors,
+            onSwitch: store.setWeekendColors,
           ),
-        ),
-        FlSwitchTile(
-          title: '土日を色分けする（土曜は青、日曜は赤）',
-          value: store.weekendColors,
-          onChanged: store.setWeekendColors,
-        ),
-        divider(),
+        ]),
+        SizedBox(height: Km1Space.xxxl),
 
         // ---- 授業 ----
-        section('授業の時限', note: '予定の編集画面の「時限」と、取り込みの「3限」などに使います。'),
-        Text(
-          periods.isEmpty
-              ? '設定されていません'
-              : '1限 ${fmtPeriodMin(periods.first.$1)}〜${fmtPeriodMin(periods.first.$2)} ／ '
-                  '${periods.length}限 ${fmtPeriodMin(periods.last.$1)}〜${fmtPeriodMin(periods.last.$2)}'
-                  '（全${periods.length}コマ）',
-          style: FlText.body1,
-        ),
-        SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            onPressed: () => showPeriodSettings(context),
-            icon: FlIcon(FluentIcons.clock_24_regular, size: 18),
-            label: Text('時限の時刻を編集'),
-          ),
-        ),
-        divider(),
-
-        // ---- 通知 ----
-        section('最初から付ける通知',
-            note: '新しく作る予定・締め切り（取り込みを含む）に、最初から入れておく通知です。あとから1件ずつ変えられます。'),
-        def('timed', '時刻のある予定', false),
-        def('allDay', '終日の予定', true),
-        def('deadline', '締め切り（時刻なし）', true),
-        SizedBox(height: 8),
-        // 朝のまとめ（通知サーバーが送る。アプリを閉じていても届く）
-        FlSwitchTile(
-          key: ValueKey('digest-on'),
-          title: '朝のまとめを受け取る',
-          subtitle: acc.signedIn
-              ? '毎朝、今日の予定と締め切りをまとめて通知します（何もない日は送りません）。「この端末で受け取る」にした端末に届きます。'
-              : 'ログインして「この端末で受け取る」にすると使えます。',
-          value: store.digestOn,
-          onChanged: (v) => store.setDigest(on: v),
-        ),
-        if (store.digestOn)
-          FlField(
-            label: '朝のまとめの時刻',
-            child: FlPickerField(
-              key: ValueKey('digest-time'),
-              icon: FluentIcons.clock_24_regular,
-              text: fmtMin(store.digestMin),
-              onTap: () async {
-                final m = await showFlTimeList(context, store.digestMin, title: '朝のまとめの時刻');
-                if (m != null) store.setDigest(min: m);
-              },
+        Km1SettingGroup(title: '授業の時限', children: [
+          Km1SettingRow(
+            title: periods.isEmpty
+                ? '設定されていません'
+                : '1限 ${fmtPeriodMin(periods.first.$1)}〜${fmtPeriodMin(periods.first.$2)} ／ '
+                    '${periods.length}限 ${fmtPeriodMin(periods.last.$1)}〜${fmtPeriodMin(periods.last.$2)}'
+                    '（全${periods.length}コマ）',
+            description: '予定の編集画面の「時限」と、取り込みの「3限」などに使います。',
+            control: OutlinedButton.icon(
+              onPressed: () => showPeriodSettings(context),
+              icon: FlIcon(FluentIcons.clock_24_regular, size: 18),
+              label: Text('時限の時刻を編集'),
             ),
           ),
-        divider(),
+        ]),
+        SizedBox(height: Km1Space.xxxl),
+
+        // ---- 通知 ----
+        Km1SettingGroup(title: '最初から付ける通知', children: [
+          Padding(
+            padding: EdgeInsets.only(top: Km1Space.sm),
+            child: Text('新しく作る予定・締め切り（取り込みを含む）に、最初から入れておく通知です。あとから1件ずつ変えられます。',
+                style: FlText.caption1.copyWith(color: Fl.fg3)),
+          ),
+          Km1SettingRow(title: '時刻のある予定', control: def('timed', false)),
+          Km1SettingRow(title: '終日の予定', control: def('allDay', true)),
+          Km1SettingRow(title: '締め切り（時刻なし）', control: def('deadline', true)),
+          // 朝のまとめ（通知サーバーが送る。アプリを閉じていても届く）
+          Km1SettingRow(
+            key: ValueKey('digest-on'),
+            title: '朝のまとめを受け取る',
+            description: acc.signedIn
+                ? '毎朝、今日の予定と締め切りをまとめて通知します（何もない日は送りません）。「この端末で受け取る」にした端末に届きます。'
+                : 'ログインして「この端末で受け取る」にすると使えます。',
+            switchValue: store.digestOn,
+            onSwitch: (v) => store.setDigest(on: v),
+          ),
+          if (store.digestOn)
+            Km1SettingRow(
+              title: '朝のまとめの時刻',
+              control: ctl(FlPickerField(
+                key: ValueKey('digest-time'),
+                icon: FluentIcons.clock_24_regular,
+                text: fmtMin(store.digestMin),
+                onTap: () async {
+                  final m = await showFlTimeList(context, store.digestMin, title: '朝のまとめの時刻');
+                  if (m != null) store.setDigest(min: m);
+                },
+              )),
+            ),
+        ]),
+        SizedBox(height: Km1Space.xxxl),
 
         // ---- 予定の共有 ----
-        section('予定の共有',
-            note: 'リンクで見せる（AI に渡す用）か、メールアドレスで招待して見せる・編集してもらうことができます。'),
-        if (acc.signedIn)
-          SharingSection(sharing: acc.sharing, myEmail: acc.user?.email ?? '')
-        else
-          Text('ログインすると使えます（予定をクラウドに保存しているときだけ共有できます）。',
-              style: FlText.body1.copyWith(color: Fl.fg2)),
-        divider(),
+        Km1SettingGroup(title: '予定の共有', children: [
+          note('リンクで見せる（AI に渡す用）か、メールアドレスで招待して見せる・編集してもらうことができます。'),
+          if (acc.signedIn)
+            SharingSection(sharing: acc.sharing, myEmail: acc.user?.email ?? '')
+          else
+            Text('ログインすると使えます（予定をクラウドに保存しているときだけ共有できます）。',
+                style: FlText.body1.copyWith(color: Fl.fg2)),
+        ]),
+        SizedBox(height: Km1Space.xxxl),
 
         // ---- この端末だけ ----
-        section('この端末だけの設定', note: '端末ごとに決めるものです。アカウントには保存しません。'),
-        if (acc.signedIn)
-          PushSection(push: acc.push)
-        else ...[
-          Text('アプリを閉じていても届く通知', style: FlText.body1Strong),
-          SizedBox(height: 4),
-          Text(
-              'ログインすると使えます。ログインしていない間は、アプリを開いているときだけ画面内でお知らせします。',
-              style: FlText.body1.copyWith(color: Fl.fg2)),
-        ],
-        SizedBox(height: 16),
-        section('この端末のデータ',
-            note: '共用のパソコンや、ほかの人も触る端末で使うときに選びます。'),
-        DeviceDataSection(),
-        divider(),
+        Km1SettingGroup(title: 'この端末だけの設定', children: [
+          note('端末ごとに決めるものです。アカウントには保存しません。'),
+          if (acc.signedIn)
+            PushSection(push: acc.push)
+          else ...[
+            Text('アプリを閉じていても届く通知', style: FlText.body1Strong),
+            SizedBox(height: 4),
+            Text(
+                'ログインすると使えます。ログインしていない間は、アプリを開いているときだけ画面内でお知らせします。',
+                style: FlText.body1.copyWith(color: Fl.fg2)),
+          ],
+        ]),
+        SizedBox(height: Km1Space.xxxl),
+        Km1SettingGroup(title: 'この端末のデータ', children: [
+          note('共用のパソコンや、ほかの人も触る端末で使うときに選びます。'),
+          DeviceDataSection(),
+        ]),
+        SizedBox(height: Km1Space.xxxl),
 
         UpdateStatus(),
       ],

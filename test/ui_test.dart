@@ -131,7 +131,7 @@ void main() {
     expect(find.textContaining('この端末にだけ保存'), findsOneWidget);
 
     // 土日の色分けを切り替えると、すぐ設定に反映される
-    final weekend = find.text('土日を色分けする（土曜は青、日曜は赤）');
+    final weekend = find.text('土日を色分けする');
     await tester.ensureVisible(weekend);
     await tester.pumpAndSettle();
     expect(store.weekendColors, isTrue);
@@ -514,6 +514,8 @@ void main() {
         scrollable: find
             .ancestor(of: find.text('週の始まり'), matching: find.byType(Scrollable))
             .first);
+    await tester.ensureVisible(find.text('時限の時刻を編集'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('時限の時刻を編集'));
     await tester.pumpAndSettle();
 

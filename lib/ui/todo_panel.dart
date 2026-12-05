@@ -185,23 +185,22 @@ class _TodoPanelState extends State<TodoPanel> {
           child: ListView(
             padding: EdgeInsets.only(top: 4, bottom: 96),
             children: [
+              // 空の状態（KM1: 一覧が入る位置に左寄せで、何がないかと次にあるもの）
               if (open.isEmpty && done.isEmpty)
                 Padding(
-                  padding: EdgeInsets.fromLTRB(24, 40, 24, 24),
-                  child: Column(
-                    children: [
-                      FlIcon(FluentIcons.checkmark_circle_48_regular,
-                          size: 48, color: Fl.stroke1),
-                      SizedBox(height: 12),
-                      Text(
-                        _list == TodoList.myDay
-                            ? '今日が期限のタスクはありません'
-                            : 'タスクはありません',
-                        textAlign: TextAlign.center,
-                        style: FlText.body1.copyWith(color: Fl.fg3),
-                      ),
-                    ],
-                  ),
+                  padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  child: Builder(builder: (context) {
+                    final next = store.tasks
+                        .where((t) => !t.done && t.due != null && t.due!.isAfter(today))
+                        .toList()
+                      ..sort(compareTasks);
+                    return Km1EmptyState(
+                      title: _list == TodoList.myDay ? '今日が期限のタスクはありません' : 'タスクはありません',
+                      body: _list == TodoList.myDay && next.isNotEmpty
+                          ? '次の期限は ${fmtDate(next.first.due!)}の「${next.first.title}」です。'
+                          : '上の欄に書いて Enter で追加できます。',
+                    );
+                  }),
                 ),
               for (final t in open) _TaskRow(task: t),
               if (done.isNotEmpty)
