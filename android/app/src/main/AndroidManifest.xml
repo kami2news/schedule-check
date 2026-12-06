@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Firebase（ログイン・同期）に必要。デバッグ版だけでなくリリース版にも要る -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="スケジュール確認"
         android:name="${applicationName}"

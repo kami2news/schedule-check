@@ -1,7 +1,7 @@
 name: schedule_check
 description: バイト・授業・締切をまとめて確認するスケジュール確認アプリ
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.6.0
