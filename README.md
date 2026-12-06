@@ -4,6 +4,7 @@
 見た目は Microsoft Fluent 2（Outlook カレンダー + Microsoft To Do）に合わせています。
 
 - 公開先: https://kami2news.github.io/schedule-check/ （`main` に push すると自動で更新）
+- プライバシーポリシー: https://kami2news.github.io/schedule-check/privacy.html （[PRIVACY.md](PRIVACY.md)）
 - ログインなしでも使えます（端末内に保存）。ログインすると端末間で同期します。
 
 ## できること
