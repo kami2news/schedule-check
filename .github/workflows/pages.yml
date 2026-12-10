@@ -30,6 +30,11 @@ jobs:
         working-directory: server
         run: npm ci && npm test
 
+      # Claude 用コネクタ（MCP サーバー、Railway 用）のテスト
+      - name: Test MCP server
+        working-directory: mcp
+        run: npm ci && npm test
+
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test

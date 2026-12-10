@@ -21,6 +21,7 @@
 | 空き時間 | 条件に合う空き時間を探し、候補日を文章でコピー |
 | 通知 | 開いている間は画面内とブラウザ通知。閉じていても届く通知は Railway のサーバー経由（Web プッシュ） |
 | 同期 | Firebase（Google またはメールアドレスでログイン） |
+| Claude | claude.ai のカスタムコネクタで、Claude が予定・タスクを読み書きできる（自分のログインのまま。メールでの共有は不要）。つなぎ方は設定の「Claude と連携」 |
 
 ## 構成
 
@@ -38,11 +39,13 @@ lib/
   sync/                  アカウントと Firebase 同期
   ui/                    画面（Fluent 2 の部品は fluent.dart / fluent_extras.dart）
 server/                  通知を送るサーバー（Node.js、Railway 用）
+mcp/                     Claude 用コネクタ（MCP サーバー、Node.js、Railway 用）
 web/                     push.js / push-sw.js（通知の受け取り口）
 test/                    テスト
 docs/
   FIREBASE_SETUP.md      Firebase の設定
   PUSH_SETUP.md          閉じていても届く通知の設定（Railway）
+  MCP_SETUP.md           Claude とつなぐ（カスタムコネクタ）の設定
 DESIGN.md                デザインの標準（Fluent 2 とアレンジの記録）
 firestore.rules          Firestore のルール
 ```

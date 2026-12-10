@@ -27,6 +27,7 @@ IconData _iconOf(HelpIcon i) => switch (i) {
       HelpIcon.account => FluentIcons.person_24_regular,
       HelpIcon.notify => FluentIcons.alert_24_regular,
       HelpIcon.share => FluentIcons.share_24_regular,
+      HelpIcon.claude => FluentIcons.sparkle_24_regular,
       HelpIcon.lock => FluentIcons.lock_closed_24_regular,
       HelpIcon.look => FluentIcons.dark_theme_24_regular,
       HelpIcon.trouble => FluentIcons.question_circle_24_regular,
