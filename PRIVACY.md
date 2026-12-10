@@ -1,6 +1,7 @@
 # プライバシーポリシー（スケジュール確認アプリ）
 
 制定日：2026年12月6日
+改定日：2026年12月10日（Claude との連携を追加）
 運営者：神谷彩月（個人開発）
 お問い合わせ：GitHub Issues（https://github.com/kami2news/schedule-check/issues）
 
@@ -14,6 +15,7 @@
 | メールアドレス・表示名・ログイン用の識別子 | Google またはメールアドレスでログインしたとき | Firebase Authentication |
 | 共有相手のメールアドレス・共有リンク | 予定を共有したとき | Cloud Firestore |
 | 通知の受け取り先（ブラウザのプッシュ通知の登録情報）と通知の時刻 | 「閉じていても届く通知」を有効にしたとき | Cloud Firestore（通知の送信サーバーが読み取る） |
+| Claude が読み書きした予定・タスク | 「Claude と連携」で、あなたが Claude にコネクタをつないだとき | Cloud Firestore。コネクタのサーバーは、あなたのログインのまま読み書きを中継するだけで、予定を保存しません |
 
 - 取り込み機能に貼り付けた文章は、端末の中で予定の候補に変えます。文章そのものを外部に送ったり保存したりはしません。
 - 本アプリには広告も、利用状況の分析ツールも入っていません。
@@ -33,12 +35,13 @@
 本アプリは次のサービスを使い、各社の方針に従って情報が扱われます。
 
 - Google Firebase（Authentication・Cloud Firestore）：https://firebase.google.com/support/privacy
-- Railway（通知を送るサーバーの実行環境）：https://railway.com/legal/privacy
+- Railway（通知を送るサーバーと、Claude 用コネクタのサーバーの実行環境）：https://railway.com/legal/privacy
+- Anthropic（Claude。あなたが連携したときだけ、Claude が求めた予定・タスクが渡ります）：https://www.anthropic.com/legal/privacy
 - GitHub Pages（Web 版の配信）：https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement
 
 ## 4. 第三者への提供
 
-法令に基づく場合を除き、あなたの同意なく第三者に提供しません。共有機能で、あなた自身が選んだ相手に予定を見せることはこれに当たりません。
+法令に基づく場合を除き、あなたの同意なく第三者に提供しません。共有機能で、あなた自身が選んだ相手に予定を見せることや、あなた自身が Claude と連携して予定を渡すことはこれに当たりません。
 
 ## 5. 安全のための取り組み
 

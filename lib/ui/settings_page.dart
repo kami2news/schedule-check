@@ -6,6 +6,7 @@ import '../store.dart';
 import '../sync/account.dart';
 import 'sharing_page.dart';
 import 'account_page.dart';
+import 'claude_section.dart';
 import 'device_section.dart';
 import 'help_page.dart';
 import 'update_banner.dart';
@@ -225,6 +226,13 @@ class SettingsPage extends StatelessWidget {
           else
             Text('ログインすると使えます（予定をクラウドに保存しているときだけ共有できます）。',
                 style: FlText.body1.copyWith(color: Fl.fg2)),
+        ]),
+        SizedBox(height: Km1Space.xxxl),
+
+        // ---- Claude と連携 ----
+        Km1SettingGroup(title: 'Claude と連携', children: [
+          note('Claude（AI）に、この予定とタスクを読んだり、追加・変更してもらったりできます。メールで共有しなくても、自分のログインのまま使えます。'),
+          ClaudeConnectorSection(signedIn: acc.signedIn),
         ]),
         SizedBox(height: Km1Space.xxxl),
 

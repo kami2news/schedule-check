@@ -14,6 +14,20 @@ claude.ai ──(コネクタ)──▶ Railway の MCP サーバー（mcp/） �
 - サーバーはデータベースを持ちません。ログインの情報は、Railway に置く秘密の文字列（`TOKEN_SECRET`）で暗号化して claude.ai 側に預けます。
 - 通知サーバー（`server/`）とは別のサービスとして置きます（通知サーバーは管理者の鍵を持つので、混ぜない）。
 
+## 使うだけなら（公開中のコネクタ）
+
+コネクタはすでに公開しています。アプリの **設定 →「Claude と連携」** に URL とつなぎ方があります。
+
+```
+https://schedule-mcp-production.up.railway.app/mcp
+```
+
+claude.ai の **設定 → コネクタ → カスタムコネクタを追加** にこの URL を入れ、**接続** を押して、アプリと同じアカウントでログインします。
+アプリのアカウントなら誰でも使え、それぞれ自分のデータだけを読み書きします。
+
+以下は、サーバーを自分で動かす（作り直す）ときの手順です。別の URL で動かしたときは、アプリを
+`--dart-define=MCP_URL=https://…/mcp` を付けてビルドすると、設定画面の URL が変わります。
+
 ## 1. Railway に MCP サーバーを置く
 
 1. [Railway](https://railway.com/) で、通知サーバーと同じプロジェクトを開く → **+ Create** → **GitHub Repo** → **kami2news/schedule-check**
