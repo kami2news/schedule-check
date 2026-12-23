@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:km2/km2.dart' show km2Width;
 
 import '../models.dart';
 import '../store.dart';
@@ -550,7 +551,7 @@ class _TimeGridState extends State<TimeGrid>
                         top: h * _hourH,
                         left: 0,
                         right: 0,
-                        child: Container(height: 1, color: Fl.stroke2),
+                        child: Container(height: 1, color: Fl.stroke3),
                       ),
                     // 30分の補助線（より淡く）
                     for (var h = 0; h < 24; h++)
@@ -558,7 +559,7 @@ class _TimeGridState extends State<TimeGrid>
                         top: h * _hourH + _hourH / 2,
                         left: 0,
                         right: 0,
-                        child: Container(height: 1, color: Fl.stroke3),
+                        child: Container(height: 1, color: Fl.stroke3.withValues(alpha: Fl.stroke3.a * .5)),
                       ),
                     for (var i = 0; i < days.length; i++)
                       Positioned(
@@ -623,31 +624,21 @@ class _TimeGridState extends State<TimeGrid>
         c.select(d);
         if (c.view != CalView.day) c.setView(CalView.day);
       },
-      child: Padding(
-        padding: EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+      // 日付と曜日を 1 行に。今日だけ、日付をアプリの色で塗る
+      child: Container(
+        constraints: BoxConstraints(minHeight: Fl.target),
+        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        decoration: BoxDecoration(border: Border(left: BorderSide(color: Fl.stroke2))),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
           children: [
-            Text(
-              weekdayNames[d.weekday - 1],
-              style: (isToday ? FlText.caption1Strong : FlText.caption1)
-                  .copyWith(color: isToday ? Fl.brandFg : (weekendFg(d) ?? Fl.fg3)),
-            ),
-            SizedBox(height: 2),
             Container(
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isToday ? Fl.brand : null,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                '${d.day}',
-                style: FlText.subtitle2
-                    .copyWith(color: isToday ? Colors.white : (weekendFg(d) ?? Fl.fg1)),
-              ),
+              padding: EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(color: isToday ? Fl.brand : null, borderRadius: BorderRadius.circular(Fl.r2)),
+              child: Text('${d.day}', style: FlText.subtitle2.copyWith(color: isToday ? Colors.white : (weekendFg(d) ?? Fl.fg1))),
             ),
+            Text(weekdayNames[d.weekday - 1], style: FlText.caption1.copyWith(color: weekendFg(d) ?? Fl.fg3)),
           ],
         ),
       ),
@@ -697,13 +688,7 @@ class _TimeGridState extends State<TimeGrid>
                 onTap: () {
           if (!_pinchUsed) StoreScope.read(context).toggleTask(t.id);
         },
-                child: FlIcon(
-                  t.done
-                      ? FluentIcons.checkmark_circle_16_filled
-                      : FluentIcons.circle_16_regular,
-                  size: 14,
-                  color: t.done ? Fl.brandFg : Fl.fg3,
-                ),
+                child: FlTaskMark(done: t.done),
               ),
               SizedBox(width: 4),
               Expanded(
@@ -734,7 +719,17 @@ class _TimeGridState extends State<TimeGrid>
       {BorderRadius? radius, bool continued = false}) {
     // 細い列では1文字ずつ折り返さないよう、タイトル1行だけを省略表示にする
     final narrow = w < 40;
-    final lines = narrow ? 1 : math.max(1, ((h - 4) / 16).floor());
+    final lines = narrow ? 1 : math.max(1, ((h - 3) / 17).floor());
+    // 終わった予定は色を外す（今日より前か、終わりの時刻を過ぎたもの）
+    final now = DateTime.now();
+    final start = e.startMin ?? 0;
+    final past = day.add(Duration(minutes: start + (e.endMin == null ? 0 : durationTo(start, e.endMin!, endOffset: e.endOffset)))).isBefore(now);
+    final ink = past ? Fl.fg3 : Fl.fg1;
+    // 題名を優先し、残った高さに時刻、場所の順で入れる。幅に入らない時刻は、始まりだけにする
+    final room = math.max(8.0, w - 10);
+    final need = (km2Width(context, e.title, 12, bold: true) * 1.05 / room).ceil();
+    final titleLines = lines > 1 ? need.clamp(1, lines - 1) : 1, rest = lines - titleLines;
+    final time = km2Width(context, e.timeLabel, 12) <= room ? e.timeLabel : fmtMin(e.startMin ?? 0);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -744,6 +739,7 @@ class _TimeGridState extends State<TimeGrid>
       child: FlAccentBox(
         accent: StoreScope.read(context).colorOf(e),
         showAs: e.showAs,
+        past: past,
         radius: radius,
         child: continued
             // 続きの部分: すぐ上に題名があるので、日付の札の下に淡く1行だけ
@@ -755,7 +751,12 @@ class _TimeGridState extends State<TimeGrid>
                     overflow: TextOverflow.ellipsis,
                     style: FlText.caption1.copyWith(color: Fl.fg3)),
               )
-            : Column(
+            // 低い箱では行の高さがわずかに足りないので、はみ出した分は切る
+            : OverflowBox(
+          alignment: Alignment.topLeft,
+          minHeight: 0,
+          maxHeight: double.infinity,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text.rich(
@@ -767,32 +768,25 @@ class _TimeGridState extends State<TimeGrid>
                       padding: EdgeInsets.only(right: 3),
                       child: FlIcon(linkIcon(e.url, small: true),
                           size: 12,
-                          color: StoreScope.read(context).colorOf(e)),
+                          color: past ? Fl.fg3 : Fl.tone(StoreScope.read(context).colorOf(e)).solid),
                     ),
                   ),
                 TextSpan(text: e.title),
               ]),
-              maxLines: lines > 1 ? lines - 1 : 1,
+              maxLines: titleLines,
               softWrap: !narrow,
               overflow: TextOverflow.ellipsis,
-              style: FlText.caption1Strong,
+              style: FlText.caption1Strong.copyWith(color: ink),
             ),
-            // 時刻・場所は折り返さず1行で省略する
-            if (lines > 1)
-              Text(
-                '${e.timeLabel}${e.place.isEmpty ? '' : '  ${e.place}'}',
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: FlText.caption1.copyWith(color: Fl.fg2),
-              ),
+            for (final x in [time, if (e.place.isNotEmpty) e.place].take(narrow ? 0 : rest))
+              Text(x, maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: FlText.caption1.copyWith(color: ink)),
           ],
-        ),
+        )),
       ),
     ));
   }
 
-  /// 札（高さ約17px）が重ならないよう、前の札にかかる分だけ下にずらす。(タスク, 札をずらす量)
+  /// 札（高さ約 19px）が重ならないよう、前の札にかかる分だけ下にずらす。(タスク, 札をずらす量)
   List<(TaskItem, double)> _layoutMarks(List<TaskItem> marks) {
     final sorted = [...marks]..sort((a, b) => a.dueMin!.compareTo(b.dueMin!));
     final out = <(TaskItem, double)>[];
@@ -801,7 +795,7 @@ class _TimeGridState extends State<TimeGrid>
       final top = t.dueMin! / 60 * _hourH + 2;
       final labelTop = math.max(top, prevBottom + 1);
       out.add((t, labelTop - top));
-      prevBottom = labelTop + 17;
+      prevBottom = labelTop + 19;
     }
     return out;
   }
@@ -863,10 +857,6 @@ class _TimeGridState extends State<TimeGrid>
     final nowMin = now.hour * 60 + now.minute;
     return Stack(
       children: [
-        if (isToday)
-          Positioned.fill(
-            child: ColoredBox(color: Fl.brandTint.withValues(alpha: 0.5)),
-          ),
         Positioned.fill(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -969,24 +959,18 @@ class _TimeGridState extends State<TimeGrid>
             top: t.dueMin! / 60 * _hourH + 2 + shift,
             left: 0,
             width: colW - 2,
-            height: 17,
+            height: 19,
             child: _deadlineMark(context, t),
           ),
         if (isToday)
           Positioned(
-            top: nowMin / 60 * _hourH - 4,
+            top: nowMin / 60 * _hourH - 1,
             left: 0,
             right: 0,
             child: IgnorePointer(
               child: Row(
                 children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                        color: Fl.dangerLine, shape: BoxShape.circle),
-                  ),
-                  Expanded(child: Container(height: 2, color: Fl.dangerLine)),
+                  Expanded(child: Container(height: 2, color: Fl.fg1)),
                 ],
               ),
             ),

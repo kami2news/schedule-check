@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 import '../models.dart';
 import '../store.dart';
@@ -295,14 +294,11 @@ class _MonthViewState extends State<MonthView> {
                   // 細いマス（「11月1日」が入らない幅）でもはみ出さないよう、幅はマスに合わせる
                   Flexible(
                     child: Container(
-                    constraints: BoxConstraints(minWidth: 22),
                     height: 22,
-                    padding: EdgeInsets.symmetric(
-                        horizontal: label.length > 2 ? 6 : 0),
-                    alignment: Alignment.center,
+                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     decoration: BoxDecoration(
                       color: isToday ? Fl.brand : null,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(Fl.r2),
                     ),
                     child: Text(
                       label,
@@ -324,7 +320,7 @@ class _MonthViewState extends State<MonthView> {
                         child: Text('+$hidden',
                             maxLines: 1,
                             overflow: TextOverflow.clip,
-                            style: FlText.caption2.copyWith(color: Fl.fg3)),
+                            style: FlText.caption2.copyWith(color: Fl.fg3, height: 14 / 12)),
                       ),
                     ),
                   ]),
@@ -334,7 +330,7 @@ class _MonthViewState extends State<MonthView> {
                     Padding(
                       padding: EdgeInsets.only(left: 2),
                       child: Text('+$hidden',
-                          style: FlText.caption2.copyWith(color: Fl.fg3)),
+                          style: FlText.caption2.copyWith(color: Fl.fg3, height: 14 / 12)),
                     ),
                 ],
               ),
@@ -356,15 +352,14 @@ class _MonthViewState extends State<MonthView> {
           child: FlAccentBox(
             accent: color,
             showAs: e.showAs,
-            bar: 3,
-            padding: EdgeInsets.fromLTRB(3, 0, 2, 0),
+            padding: EdgeInsets.fromLTRB(4, 0, 2, 0),
             child: Align(
               alignment: Alignment.centerLeft,
               child: Text(
                 e.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: FlText.caption2,
+                style: FlText.caption2.copyWith(height: 14 / 12),
               ),
             ),
           ),
@@ -383,13 +378,7 @@ class _MonthViewState extends State<MonthView> {
           width: double.infinity,
           child: Row(
             children: [
-              FlIcon(
-                t.done
-                    ? FluentIcons.checkmark_circle_16_filled
-                    : FluentIcons.circle_16_regular,
-                size: 12,
-                color: t.done ? Fl.brandFg : Fl.fg3,
-              ),
+              FlTaskMark(done: t.done, size: 11),
               SizedBox(width: 3),
               Expanded(
                 child: Text(
@@ -397,6 +386,7 @@ class _MonthViewState extends State<MonthView> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: FlText.caption2.copyWith(
+                    height: 14 / 12,
                     decoration: t.done ? TextDecoration.lineThrough : null,
                   ),
                 ),

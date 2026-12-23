@@ -6,15 +6,18 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 import 'package:km1/km1.dart';
+import 'package:km2/km2.dart' show Km2Colors, Km2Hue, Km2Tone, km2Family, km2Fallback;
 
 export 'package:km1/km1.dart';
 
-/// 色のトークン一式（ライト／ダーク）。KM1 の Km1Colors から作る（[FlPalette.fromKm1]）。
+/// 色のトークン一式（ライト／ダーク）。KM2 の Km2Colors から作る（[FlPalette.fromKm2]）。
+/// まだ KM1 の部品を使っている所にも同じ色が出るよう、Km1Colors の形にも詰め直して渡す。
 class FlPalette {
   const FlPalette({
     required this.brightness,
     this.isGray = false,
     required this.km1,
+    required this.km2,
     required this.wall,
     required this.side,
     required this.sidePane,
@@ -74,12 +77,12 @@ class FlPalette {
   /// KM1 の意味づけトークン（Km1Colors）からパレットを作る。値の正は KM1 のパッケージ（package:km1）。
   /// アプリ独自の面（bg5・bg6・上部バーなど）だけここで足す。
   factory FlPalette.fromKm1(Km1Colors k, Brightness b,
-      {bool soft = false, bool gray = false, Color? wall, Color? side, Color? sidePane}) {
-    final dark = b == Brightness.dark;
+      {bool gray = false, Color? wall, Color? side, Color? sidePane, required Color hair, required Km2Colors km2}) {
     return FlPalette(
       brightness: b,
       isGray: gray,
       km1: k,
+      km2: km2,
       wall: wall ?? k.surface,
       side: side ?? k.surfaceMuted,
       sidePane: sidePane ?? k.surfaceSubtle,
@@ -91,12 +94,12 @@ class FlPalette {
       bg2: k.surfaceSubtle,
       bg3: k.surfaceMuted,
       bg4: k.surfaceSunken,
-      bg5: dark ? Color(0xFF000000) : (gray ? Color(0xFFD3D7DD) : soft ? Color(0xFFE0E0E0) : Color(0xFFEBEBEB)),
-      bg6: dark ? Color(0xFF333333) : (gray ? Color(0xFFCBCFD6) : soft ? Color(0xFFDBDBDB) : Color(0xFFE6E6E6)),
+      bg5: k.surfaceSunken,
+      bg6: k.surfaceSunken,
       stroke1: k.stroke,
-      stroke1Hover: dark ? Color(0xFF757575) : Color(0xFFC7C7C7),
+      stroke1Hover: k.ink,
       stroke2: k.strokeSubtle,
-      stroke3: dark ? Color(0xFF3D3D3D) : (gray ? Color(0xFFCDD1D8) : soft ? Color(0xFFE3E3E3) : Color(0xFFF0F0F0)),
+      stroke3: hair,
       strokeAccessible: k.strokeStrong,
       brand: k.brand,
       brandHover: k.brandHover,
@@ -107,63 +110,60 @@ class FlPalette {
       dangerLine: k.dangerInk,
       warning: k.warningInk,
       success: k.successInk,
-      // 上部バー: ライトはブランドの紺、ダークは一番沈んだ面
-      topBar: dark ? k.surfaceSunken : k.brand,
+      // 帯は、ライトでもダークでもアプリの色
+      topBar: k.brand,
       subtleHover: k.surfaceHover,
       subtlePressed: k.surfacePressed,
     );
   }
 
-  /// KM1 の色一式（アイコンの線・面、情報色、フォーカスの枠など）
+  /// KM1 の色一式（まだ KM1 の部品を使っている所のため）
   final Km1Colors km1;
 
-  static final light = FlPalette.fromKm1(Km1Colors.light, Brightness.light);
+  /// KM2 の色一式（帯・メニュー・外枠）
+  final Km2Colors km2;
 
-  /// ライトの「やわらかめ」: 白い面を薄い灰色に寄せて、まぶしさを抑える（目が疲れにくい）。
-  /// いちばん薄い文字（ink-tertiary #616161）でも、いちばん濃い面（#E3E3E3）の上で 4.5:1 以上を保つ範囲
-  static final soft = FlPalette.fromKm1(
-      Km1Colors.light.copyWith(
-        surface: Color(0xFFF3F3F3),
-        surfaceSubtle: Color(0xFFEDEDED),
-        surfaceMuted: Color(0xFFE8E8E8),
-        surfaceSunken: Color(0xFFE3E3E3),
-        surfaceHover: Color(0xFFE8E8E8),
-        surfacePressed: Color(0xFFD6D6D6),
-        stroke: Color(0xFFC7C7C7),
-        strokeSubtle: Color(0xFFD9D9D9),
+  /// このアプリの色（KM2 では、アプリごとに 1 色を選ぶ）
+  static const hue = Km2Hue.green;
+
+  /// KM2 の色から作る。[wash] は面の明るさを下げるとき（やわらかめ・グレー）の、白に代わる色。
+  /// 面はどれも色みのない灰色にして、色は帯・主な操作・予定だけに出す
+  factory FlPalette.fromKm2(Km2Colors c, {Color? wash, Color? low, Color? sunk, Color? wall, Color? side, Color? sidePane, Color? ink3, Color? tint, Color? line, Color? edge, Color? brand, bool gray = false}) {
+    final base = c.dark ? Km1Colors.dark : Km1Colors.light, white = wash ?? c.surface, sub = low ?? Color.alphaBlend(c.ink.withValues(alpha: .025), white), sunken = sunk ?? c.sunken;
+    final field = brand ?? c.field, pick = tint ?? c.pale, stroke = line ?? c.line, strong = edge ?? c.edge;
+    Color shade(double a) => Color.alphaBlend(c.ink.withValues(alpha: a), white);
+    final hair = gray ? const Color(0xFFCDCFD2) : (c.dark ? c.hair : shade(.10));
+    return FlPalette.fromKm1(
+      base.copyWith(
+        canvas: white, surface: white, surfaceSubtle: sub, surfaceMuted: white, surfaceSunken: sunken, surfaceHover: shade(.06), surfacePressed: shade(.12), fillNeutral: sunken,
+        ink: c.ink, inkSecondary: c.dark ? const Color(0xFFDADADA) : const Color(0xFF333333), inkTertiary: ink3 ?? c.ink2, inkDisabled: c.dark ? const Color(0xFF7A7A7A) : const Color(0xFF9A9A9A),
+        stroke: strong, strokeSubtle: stroke, strokeStrong: strong,
+        // 絵の記号は、色の面を持たない 1 色の線にする
+        iconInk: ink3 ?? c.ink2, iconTintStart: const Color(0x00000000), iconTintEnd: const Color(0x00000000),
+        brand: field, brandHover: Color.lerp(field, Km2Colors.black, .14), brandPressed: Color.lerp(field, Km2Colors.black, .26), onBrand: Km2Colors.white, onBrandSubtle: Km2Colors.white,
+        brandInk: brand ?? c.accent, brandTint: pick, brandStroke: strong, focusRing: c.ink, infoInk: brand ?? c.accent, infoTint: pick,
+        // 期限が近い印。橙ではなく、KM2 の「からし」を深くした色
+        warningInk: Km2Hue.mustard.at(c.dark ? .80 : (gray ? .36 : .45), .085), danger: c.danger, dangerInk: c.danger,
       ),
-      Brightness.light,
-      soft: true);
+      c.dark ? Brightness.dark : Brightness.light,
+      gray: gray, wall: wall, side: side, sidePane: sidePane, hair: hair,
+      km2: c.onSurface(wall ?? white, sunken: sunken, edge: strong, line: stroke, hair: hair),
+    );
+  }
+
+  static final light = FlPalette.fromKm2(Km2Colors.light(hue));
+
+  /// ライトの「やわらかめ」: 白い面を薄い灰色に寄せて、まぶしさを抑える（目が疲れにくい）
+  static final soft = FlPalette.fromKm2(Km2Colors.light(hue), wash: const Color(0xFFF6F6F5), sunk: const Color(0xFFE8E8E7), line: const Color(0xFFC4C4C3));
 
   /// グレー: 全体のトーンを下げるのではなく、場所で濃さを分けてコントラストを作る。
-  /// - カレンダーの地（wall）: 少し青みの灰色 #DFE2E7 で、白のまぶしさ（ハイライト）を抑える
-  /// - 左の列・全体の地（side #B3B8C1）と To Do の枠（sidePane #BDC2CA）: 濃くして、本体との差をはっきりさせる
-  /// - カード・入力欄・予定のラベル（bg1 #F0F1F3）: いちばん明るく残し、濃い地の上で浮かせる
-  /// 文字は濃いめ。いちばん薄い文字（#444444）でも、いちばん濃い地（#B3B8C1）の上で 4.5:1 以上
-  static final gray = FlPalette.fromKm1(
-      Km1Colors.light.copyWith(
-        surface: Color(0xFFF0F1F3),
-        surfaceSubtle: Color(0xFFE8EAED),
-        surfaceMuted: Color(0xFFDFE2E7),
-        surfaceSunken: Color(0xFFD7DADF),
-        surfaceHover: Color(0xFFCDD1D8),
-        surfacePressed: Color(0xFFBFC4CC),
-        ink: Color(0xFF141414),
-        inkSecondary: Color(0xFF2B2B2B),
-        inkTertiary: Color(0xFF444444),
-        inkDisabled: Color(0xFF7E838B),
-        stroke: Color(0xFF9EA3AC),
-        strokeSubtle: Color(0xFFC3C8D0),
-        brandTint: Color(0xFFC5CCEB),
-        // アイコンの線（KM1 は白地で 4.9:1）。濃い左の列の上でも 4.5:1 以上になるよう濃くする
-        iconInk: Color(0xFF3E4857),
-      ),
-      Brightness.light,
-      gray: true,
-      wall: Color(0xFFDFE2E7),
-      side: Color(0xFFB3B8C1),
-      sidePane: Color(0xFFBDC2CA));
-  static final dark = FlPalette.fromKm1(Km1Colors.dark, Brightness.dark);
+  /// - カレンダーの地（wall）は白のまぶしさを抑えた灰色、左の列（side）と To Do（sidePane）はさらに濃く、
+  ///   カード・入力欄（bg1）はいちばん明るく残す
+  static final gray = FlPalette.fromKm2(Km2Colors.light(hue),
+      wash: const Color(0xFFF0F0EF), low: const Color(0xFFE9E9E8), sunk: const Color(0xFFD8D8D7), wall: const Color(0xFFE0E0DF), side: const Color(0xFFB6B7B6), sidePane: const Color(0xFFBFC0BF),
+      ink3: const Color(0xFF3F3F3F), tint: const Color(0xFFBBD0C1), brand: hue.at(.37, .055), // 濃い地の上でも読めるよう、アプリの色も一段深くする
+      line: const Color(0xFFADAEAD), edge: const Color(0xFF5E5F5E), gray: true);
+  static final dark = FlPalette.fromKm2(Km2Colors.night(hue));
 }
 
 /// アプリ全体のテーマ設定（システムに合わせる／ライト／ダーク）
@@ -227,8 +227,8 @@ class Fl {
   static Color get subtleHover => _p.subtleHover;
   static Color get subtlePressed => _p.subtlePressed;
 
-  /// KM1 の色一式
   static Km1Colors get km1 => _p.km1;
+  static Km2Colors get km2 => _p.km2;
 
   // ---- 操作領域（KM1-TOK-001-D）: 部品の高さは端末で切り替える ----
   /// タッチが主な端末か（iPhone・Android。Web でも端末の OS で決まる）
@@ -247,53 +247,31 @@ class Fl {
   static double get targetSmall => touch ? target : Km1Size.controlSm;
 
   // ---- Corner radius ----
-  static const double r2 = 2;
-  static const double r4 = 4;
-  static const double r6 = 6;
-  static const double r8 = 8;
-  static const double r12 = 12;
+  // KM2: 角は立てる（予定・印 1、ボタン・入力欄 2、大きな面 3）
+  static const double r2 = 1;
+  static const double r4 = 2;
+  static const double r6 = 2;
+  static const double r8 = 3;
+  static const double r12 = 3;
 
-  // ---- Elevation (key + ambient)。ダークでは影を濃くする ----
-  static List<BoxShadow> _shadow(double blur, double y) {
-    final amb = isDark ? Color(0x3D000000) : Color(0x1F000000);
-    final key = isDark ? Color(0x47000000) : Color(0x24000000);
-    return [
-      BoxShadow(color: amb, blurRadius: 2),
-      BoxShadow(color: key, blurRadius: blur, offset: Offset(0, y)),
-    ];
-  }
+  // ---- 重なる面。KM2 は影を使わず、灰色の枠で区切る ----
+  static const List<BoxShadow> shadow2 = [], shadow4 = [], shadow8 = [], shadow16 = [], shadow64 = [];
 
-  static List<BoxShadow> get shadow2 => _shadow(2, 1);
-  static List<BoxShadow> get shadow4 => _shadow(4, 2);
-  static List<BoxShadow> get shadow8 => _shadow(8, 4);
-  static List<BoxShadow> get shadow16 => _shadow(16, 8);
-  static List<BoxShadow> get shadow64 => [
-        BoxShadow(
-            color: isDark ? Color(0x47000000) : Color(0x33000000),
-            blurRadius: 8),
-        BoxShadow(
-            color: isDark ? Color(0x57000000) : Color(0x3D000000),
-            blurRadius: 64,
-            offset: Offset(0, 32)),
-      ];
+  /// 本人が選んだ色（カレンダーの色）を、KM2 の明るさと鮮やかさに寄せたもの
+  static Km2Tone tone(Color c) => _tones[(c.toARGB32(), isDark)] ??= Km2Tone.of(c, dark: isDark);
+  static final _tones = <(int, bool), Km2Tone>{};
 
-  /// 色の薄い塗り（イベントの背景など）。ダークでは少し濃くする
-  /// 分類色の淡い塗り（予定の帯など）。グレーは地（wall）が灰色なので、
-  /// 淡すぎると地に溶ける。色を濃いめ（24%）にして予定を地から浮かせる
-  static Color tint(Color c, [double? alpha]) => Color.alphaBlend(
-      c.withValues(alpha: alpha ?? (isDark ? 0.32 : isGray ? 0.24 : 0.14)), bg1);
+  /// 色の薄い塗り（予定の面など）。[alpha] を渡したときは、その濃さで地に混ぜる
+  static Color tint(Color c, [double? alpha]) => alpha == null ? tone(c).face : Color.alphaBlend(c.withValues(alpha: alpha), bg1);
 }
 
-/// KM1 の文字の型（Km1Text と同じ大きさ・行の高さ）。
-/// 書体は KM1 の決まりどおり Noto Sans JP（アプリは日本語 lang="ja"）。英数字は同梱の切り出し版、
-/// 日本語の字形は Web では Flutter が自動で読み込む Noto Sans JP、アプリでは KM1 の順の OS の書体。
+/// KM2 の文字の型。大きさは 12・14・20 の 3 つ、太さは 400 と 700 だけ。
+/// 書体は KM2 Gothic（BIZ UDPGothic の「1」の幅を直した版）で、km2 のパッケージに同梱されている
 class FlText {
   FlText._();
 
-  /// 同梱の英数字（Noto Sans JP の切り出し）。本物と同じ名前にすると Web で日本語が
-  /// 文字化けする（Flutter の日本語の自動読み込みが働かない）ので別名で登録している
-  static const family = 'KM1 Latin';
-  static const fallback = [Km1Text.fontFamily, ...Km1Text.fontFamilyFallback];
+  static const family = km2Family;
+  static const fallback = km2Fallback;
 
   static TextStyle _s(double size, double lineHeight, FontWeight w) =>
       TextStyle(
@@ -301,22 +279,23 @@ class FlText {
         fontFamilyFallback: fallback,
         fontSize: size,
         height: lineHeight / size,
+        leadingDistribution: TextLeadingDistribution.even, // 文字を行の真ん中に置く
         fontWeight: w,
         color: Fl.fg1,
       );
 
-  static TextStyle get caption2 => _s(10, 14, FontWeight.w400);
-  static TextStyle get caption1 => _s(12, 16, FontWeight.w400);
-  static TextStyle get caption1Strong => _s(12, 16, FontWeight.w600);
+  static TextStyle get caption2 => caption1;
+  static TextStyle get caption1 => _s(12, 17, FontWeight.w400);
+  static TextStyle get caption1Strong => _s(12, 17, FontWeight.w700);
   static TextStyle get body1 => _s(14, 20, FontWeight.w400);
-  static TextStyle get body1Strong => _s(14, 20, FontWeight.w600);
-  static TextStyle get body2 => _s(16, 22, FontWeight.w400);
+  static TextStyle get body1Strong => _s(14, 20, FontWeight.w700);
+  static TextStyle get body2 => body1;
 
-  /// 入力欄の文字（KM1: タッチ 16px、PC 14px）
-  static TextStyle get field => Fl.touch ? body2 : body1;
-  static TextStyle get subtitle2 => _s(16, 22, FontWeight.w600);
-  static TextStyle get subtitle1 => _s(20, 28, FontWeight.w600);
-  static TextStyle get title3 => _s(24, 32, FontWeight.w600);
+  /// 入力欄の文字。タッチの Web では 16px（iPhone は 16px 未満の欄を押すと画面を拡大してしまう）
+  static TextStyle get field => Fl.touch && kIsWeb ? _s(16, 22, FontWeight.w400) : body1;
+  static TextStyle get subtitle2 => body1Strong;
+  static TextStyle get subtitle1 => _s(20, 28, FontWeight.w700);
+  static TextStyle get title3 => subtitle1;
 }
 
 /// 現在のパレット（[Fl.use] で選んだもの）から ThemeData を作る
@@ -410,9 +389,11 @@ ThemeData buildFluentTheme() {
         padding: WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 12)),
         shape: WidgetStatePropertyAll(r4),
-        textStyle: WidgetStatePropertyAll(FlText.body1Strong),
+        textStyle: WidgetStatePropertyAll(FlText.body1),
         overlayColor: WidgetStatePropertyAll(Colors.transparent),
         foregroundColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.disabled) ? Fl.fgDisabled : Colors.white),
+        iconColor: WidgetStateProperty.resolveWith((s) =>
             s.contains(WidgetState.disabled) ? Fl.fgDisabled : Colors.white),
         backgroundColor: WidgetStateProperty.resolveWith((s) {
           if (s.contains(WidgetState.disabled)) return Fl.bg4;
@@ -424,7 +405,7 @@ ThemeData buildFluentTheme() {
             focusSide(s) ??
             (s.contains(WidgetState.disabled)
                 ? BorderSide(color: Fl.stroke2)
-                : BorderSide(color: Fl.km1.brandStroke))),
+                : BorderSide(color: Fl.brand))),
       ),
     ),
     // セカンダリ（既定のボタン）
@@ -437,7 +418,7 @@ ThemeData buildFluentTheme() {
         padding: WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 12)),
         shape: WidgetStatePropertyAll(r4),
-        textStyle: WidgetStatePropertyAll(FlText.body1Strong),
+        textStyle: WidgetStatePropertyAll(FlText.body1),
         overlayColor: WidgetStatePropertyAll(Colors.transparent),
         foregroundColor: WidgetStateProperty.resolveWith((s) =>
             s.contains(WidgetState.disabled) ? Fl.fgDisabled : Fl.fg1),
@@ -464,7 +445,7 @@ ThemeData buildFluentTheme() {
         padding: WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 10)),
         shape: WidgetStatePropertyAll(r4),
-        textStyle: WidgetStatePropertyAll(FlText.body1Strong),
+        textStyle: WidgetStatePropertyAll(FlText.body1),
         overlayColor: WidgetStatePropertyAll(Colors.transparent),
         // KM1: 文字だけのボタン（transparent）はブランド色の文字
         foregroundColor: WidgetStateProperty.resolveWith((s) =>
@@ -509,29 +490,29 @@ ThemeData buildFluentTheme() {
       decoration: BoxDecoration(
         color: Fl.bg1,
         borderRadius: BorderRadius.circular(Fl.r4),
-        border: Border.all(color: Fl.stroke2),
+        border: Border.all(color: Fl.strokeAccessible),
         boxShadow: Fl.shadow8,
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: Fl.bg1,
       surfaceTintColor: Colors.transparent,
-      shadowColor: Color(0x66000000),
-      elevation: 8,
+      shadowColor: Colors.transparent,
+      elevation: 0,
       textStyle: FlText.body1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Fl.r4),
-        side: BorderSide(color: Fl.stroke2),
+        side: BorderSide(color: Fl.strokeAccessible),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       backgroundColor: Fl.bg1,
       contentTextStyle: FlText.body1,
       behavior: SnackBarBehavior.floating,
-      elevation: 8,
+      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Fl.r4),
-        side: BorderSide(color: Fl.stroke2),
+        side: BorderSide(color: Fl.strokeAccessible),
       ),
     ),
     datePickerTheme: DatePickerThemeData(
@@ -540,7 +521,7 @@ ThemeData buildFluentTheme() {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(Fl.r8),
-        side: BorderSide(color: Fl.stroke2),
+        side: BorderSide(color: Fl.strokeAccessible),
       ),
       headerBackgroundColor: Fl.bg1,
       headerForegroundColor: Fl.fg1,
@@ -600,104 +581,7 @@ class FlPane extends StatelessWidget {
   }
 }
 
-/// Outlook のようなブランドカラーの上部バー（広い画面）
-class FlTopBar extends StatelessWidget {
-  const FlTopBar({super.key, required this.title, this.trailing});
-
-  final String title;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 48,
-      color: Fl.topBar,
-      padding: EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          FlIcon(FluentIcons.calendar_ltr_24_filled,
-              size: 22, color: Colors.white),
-          SizedBox(width: 12),
-          Text(title,
-              style: FlText.subtitle2.copyWith(color: Colors.white)),
-          Spacer(),
-          if (trailing != null) trailing!,
-        ],
-      ),
-    );
-  }
-}
-
-class FlNavItem {
-  const FlNavItem(this.label, this.icon, this.selectedIcon);
-
-  final String label;
-  final IconData icon;
-  final IconData selectedIcon;
-}
-
-/// モバイル向けのタブバー（選択中は塗りのアイコン + ブランドカラー）
-class FlBottomNav extends StatelessWidget {
-  const FlBottomNav({
-    super.key,
-    required this.items,
-    required this.index,
-    required this.onChanged,
-  });
-
-  final List<FlNavItem> items;
-  final int index;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Fl.bg1,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: Fl.stroke2)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SizedBox(
-            height: 56,
-            child: Row(
-              children: [
-                for (var i = 0; i < items.length; i++)
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => onChanged(i),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          FlIcon(
-                            i == index ? items[i].selectedIcon : items[i].icon,
-                            size: 24,
-                            color: i == index ? Fl.brandFg : Fl.fg3,
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            items[i].label,
-                            style: (i == index
-                                    ? FlText.caption1Strong
-                                    : FlText.caption1)
-                                .copyWith(
-                                    color: i == index ? Fl.brandFg : Fl.fg3),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Fluent の TabList（下線インジケーター）
+/// 絞り込みの候補。選んでいるものをアプリの色で塗る
 class FlTabList extends StatelessWidget {
   const FlTabList({
     super.key,
@@ -714,72 +598,45 @@ class FlTabList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: Fl.stroke2)),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: 12),
-        child: Row(
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              InkWell(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 4, 12, 0),
+      child: Wrap(spacing: 6, runSpacing: 6, children: [
+        for (var i = 0; i < labels.length; i++)
+          Semantics(
+            selected: i == selected,
+            button: true,
+            child: Material(
+              color: i == selected ? Fl.brand : Fl.bg4,
+              borderRadius: BorderRadius.circular(Fl.r4),
+              child: InkWell(
                 borderRadius: BorderRadius.circular(Fl.r4),
                 onTap: () => onSelected(i),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: IntrinsicWidth(
-                      child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(0, 10, 0, 8),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              labels[i],
-                              style: i == selected
-                                  ? FlText.body1Strong
-                                  : FlText.body1.copyWith(color: Fl.fg2),
-                            ),
-                            if (counts != null && counts![i] > 0) ...[
-                              SizedBox(width: 4),
-                              Text('${counts![i]}',
-                                  style: FlText.caption1
-                                      .copyWith(color: Fl.fg3)),
-                            ],
-                          ],
-                        ),
-                      ),
-                      Container(
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: i == selected ? Fl.brandFg : Colors.transparent,
-                          borderRadius: BorderRadius.circular(1.5),
-                        ),
-                      ),
+                child: Container(
+                  constraints: BoxConstraints(minHeight: Fl.touch ? 44 : 28),
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(labels[i], style: (i == selected ? FlText.body1Strong : FlText.body1).copyWith(color: i == selected ? Colors.white : Fl.fg1)),
+                    if (counts != null && counts![i] > 0) ...[
+                      SizedBox(width: 5),
+                      Text('${counts![i]}', style: FlText.caption1.copyWith(color: i == selected ? Colors.white : Fl.fg3)),
                     ],
-                  )),
+                  ]),
                 ),
               ),
-          ],
-        ),
-      ),
+            ),
+          ),
+      ]),
     );
   }
 }
 
-/// To Do 風の丸いチェック
+/// 済みの印（四角）
 class FlCheckCircle extends StatelessWidget {
   const FlCheckCircle({
     super.key,
     required this.checked,
     required this.onTap,
-    this.size = 20,
+    this.size = 16,
   });
 
   final bool checked;
@@ -794,15 +651,14 @@ class FlCheckCircle extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.all(6),
+          padding: EdgeInsets.all(8),
           child: Container(
             width: size,
             height: size,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(Fl.r2),
               color: checked ? Fl.brand : Colors.transparent,
-              border: Border.all(
-                  color: checked ? Fl.brand : Fl.fg3, width: 1.5),
+              border: Border.all(color: checked ? Fl.brand : Fl.strokeAccessible),
             ),
             child: checked
                 ? FlIcon(FluentIcons.checkmark_12_filled,
@@ -815,7 +671,26 @@ class FlCheckCircle extends StatelessWidget {
   }
 }
 
-/// 色つきの四角いチェックボックス（Outlook の「マイカレンダー」）
+/// 表の中に置く、小さな済みの印（四角）
+class FlTaskMark extends StatelessWidget {
+  const FlTaskMark({super.key, required this.done, this.size = 12});
+  final bool done;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: done ? Fl.brand : null,
+          borderRadius: BorderRadius.circular(Fl.r2),
+          border: Border.all(color: done ? Fl.brand : Fl.strokeAccessible),
+        ),
+        child: done ? FlIcon(FluentIcons.checkmark_12_filled, size: size * .75, color: Colors.white) : null,
+      );
+}
+
+/// 色つきの四角いチェックボックス（「マイカレンダー」）
 class FlCheckRow extends StatelessWidget {
   const FlCheckRow({
     super.key,
@@ -880,14 +755,14 @@ class FlSwitch extends StatelessWidget {
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           decoration: BoxDecoration(
             color: value ? Fl.brand : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(Fl.r4),
             border: Border.all(color: value ? Fl.brand : Fl.strokeAccessible),
           ),
           child: Container(
             width: 12,
             height: 12,
             decoration: BoxDecoration(
-              shape: BoxShape.circle,
+              borderRadius: BorderRadius.circular(Fl.r2),
               color: value ? Colors.white : Fl.strokeAccessible,
             ),
           ),
@@ -946,7 +821,7 @@ class FlSwitchTile extends StatelessWidget {
   }
 }
 
-/// 外枠 1px + 下辺が強調される入力欄（フォーカスで下辺がブランド色の2pxに）
+/// 入力欄。枠は四辺とも同じで、選んでいるときはアプリの色の 2px
 class FlTextField extends StatefulWidget {
   const FlTextField({
     super.key,
@@ -1025,9 +900,8 @@ class _FlTextFieldState extends State<FlTextField> {
           decoration: BoxDecoration(
             color: Fl.bg1,
             borderRadius: BorderRadius.circular(Fl.r4),
-            border: Border.all(
-                color: (_hover && !_focused) ? Fl.stroke1Hover : Fl.stroke1),
           ),
+          position: DecorationPosition.background,
           child: Stack(
             children: [
               Row(
@@ -1071,15 +945,13 @@ class _FlTextFieldState extends State<FlTextField> {
                   if (widget.trailing != null) widget.trailing!,
                 ],
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
+              Positioned.fill(
                 child: IgnorePointer(
-                  child: AnimatedContainer(
-                    duration: Duration(milliseconds: 150),
-                    height: _focused ? 2 : 1,
-                    color: _focused ? Fl.brandFg : Fl.strokeAccessible,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(Fl.r4),
+                      border: Border.all(color: _focused ? Fl.brandFg : (_hover ? Fl.stroke1Hover : Fl.stroke1), width: _focused ? 2 : 1),
+                    ),
                   ),
                 ),
               ),
@@ -1176,7 +1048,7 @@ class FlPickerField extends StatelessWidget {
   }
 }
 
-/// 横並びのトグルボタン（選択中はブランドの淡い背景）
+/// 横並びの切り替え（選択中はアプリの色で塗る）
 class FlToggleGroup<T> extends StatelessWidget {
   const FlToggleGroup({
     super.key,
@@ -1204,7 +1076,7 @@ class FlToggleGroup<T> extends StatelessWidget {
           for (var i = 0; i < items.length; i++)
             Expanded(
               child: Material(
-                color: items[i] == value ? Fl.brandTint : Fl.bg1,
+                color: items[i] == value ? Fl.brand : Fl.bg1,
                 child: InkWell(
                   onTap: () => onChanged(items[i]),
                   child: Container(
@@ -1218,7 +1090,7 @@ class FlToggleGroup<T> extends StatelessWidget {
                     child: Text(
                       labelOf(items[i]),
                       style: items[i] == value
-                          ? FlText.body1Strong.copyWith(color: Fl.brandFg)
+                          ? FlText.body1.copyWith(color: Colors.white)
                           : FlText.body1,
                     ),
                   ),
@@ -1228,6 +1100,87 @@ class FlToggleGroup<T> extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// 中身がないとき。中身が入る場所に左寄せで、何がないかと次にあるものを書く
+class FlEmpty extends StatelessWidget {
+  const FlEmpty({super.key, required this.title, required this.body});
+  final String title, body;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: FlText.body1Strong),
+        SizedBox(height: 2),
+        Text(body, style: FlText.body1),
+      ]);
+}
+
+/// まとまり（設定・入力の区切り）。見出しの下に細い線を 1 本引く
+class FlGroup extends StatelessWidget {
+  const FlGroup({super.key, required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          header: true,
+          child: Container(
+            padding: EdgeInsets.only(bottom: 5),
+            decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Fl.strokeAccessible))),
+            child: Text(title, style: FlText.body1Strong),
+          ),
+        ),
+        ...children,
+      ]);
+}
+
+/// 設定の 1 行。左に名前と説明、右に操作。狭いときは操作を下に回す。
+/// スイッチ（[switchValue]）の行は、行のどこを押しても切り替わる
+class FlSettingRow extends StatelessWidget {
+  const FlSettingRow({super.key, required this.title, this.description, this.control, this.switchValue, this.onSwitch})
+      : assert((control == null) != (switchValue == null));
+  final String title;
+  final String? description;
+  final Widget? control;
+  final bool? switchValue;
+  final ValueChanged<bool>? onSwitch;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(title, style: FlText.body1),
+      if (description != null) Padding(padding: EdgeInsets.only(top: 2), child: Text(description!, style: FlText.caption1.copyWith(color: Fl.fg3))),
+    ]);
+    Widget body = LayoutBuilder(builder: (context, box) {
+      if (switchValue != null) {
+        return Row(children: [
+          Expanded(child: text),
+          SizedBox(width: 24),
+          ExcludeSemantics(child: Text(switchValue! ? 'オン' : 'オフ', style: FlText.body1.copyWith(color: Fl.fg3))),
+          SizedBox(width: 8),
+          Semantics(toggled: switchValue, child: FlSwitch(value: switchValue!, onChanged: (v) => onSwitch?.call(v))),
+        ]);
+      }
+      if (box.maxWidth < 480) {
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          text,
+          SizedBox(height: 8),
+          Align(alignment: AlignmentDirectional.centerStart, child: IntrinsicWidth(child: control!)),
+        ]);
+      }
+      return Row(children: [Expanded(child: text), SizedBox(width: 24), IntrinsicWidth(child: control!)]);
+    });
+    body = Container(
+      constraints: BoxConstraints(minHeight: Fl.target + 16),
+      padding: EdgeInsets.symmetric(vertical: 10),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Fl.stroke3))),
+      alignment: AlignmentDirectional.centerStart,
+      child: body,
+    );
+    if (switchValue == null) return body;
+    return MergeSemantics(child: InkWell(onTap: onSwitch == null ? null : () => onSwitch!(!switchValue!), child: body));
   }
 }
 

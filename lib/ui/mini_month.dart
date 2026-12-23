@@ -121,7 +121,7 @@ class MiniMonth extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: fill,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(Fl.r2),
                 border: (isSel && !isToday)
                     ? Border.all(color: Fl.brandFg)
                     : null,
@@ -141,7 +141,7 @@ class MiniMonth extends StatelessWidget {
                       width: 4,
                       height: 4,
                       decoration: BoxDecoration(
-                          color: Fl.brandFg, shape: BoxShape.circle),
+                          color: isToday ? Fl.fg3 : Fl.brandFg),
                     )
                   : null,
             ),

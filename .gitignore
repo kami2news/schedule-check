@@ -10,3 +10,4 @@ pubspec.lock
 server/node_modules/
 test/shots/
 mcp/node_modules/
+pubspec_overrides.yaml

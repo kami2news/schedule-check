@@ -52,7 +52,7 @@ class SettingsPage extends StatelessWidget {
         ));
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(24, 4, 24, 24),
+      padding: EdgeInsets.fromLTRB(MediaQuery.sizeOf(context).width < 720 ? 12 : 16, 8, MediaQuery.sizeOf(context).width < 720 ? 12 : 16, 32),
       children: [
         // ---- 保存先 ----
         Container(
@@ -103,8 +103,8 @@ class SettingsPage extends StatelessWidget {
 
         // 設定の一覧（KM1 D64）: まとまりは見出しの下の紺の太い罫、1 行ずつ左に名前と説明、右に操作
         SizedBox(height: Km1Space.xl),
-        Km1SettingGroup(title: '表示', children: [
-          Km1SettingRow(
+        FlGroup(title: '表示', children: [
+          FlSettingRow(
             title: 'テーマ',
             control: ctl(FlDropdown<FlThemeMode>(
               items: FlThemeMode.values,
@@ -125,7 +125,7 @@ class SettingsPage extends StatelessWidget {
           ),
           // システムに合わせるとき、明るい側をライトにするかグレーにするか
           if (store.themeMode == FlThemeMode.system.name)
-            Km1SettingRow(
+            FlSettingRow(
               title: 'システムが明るいときの色',
               control: ctl(FlDropdown<bool>(
                 items: const [false, true],
@@ -134,7 +134,7 @@ class SettingsPage extends StatelessWidget {
                 onChanged: store.setSystemLightGray,
               )),
             ),
-          Km1SettingRow(
+          FlSettingRow(
             title: 'ライトテーマの明るさ',
             description: '「やわらかめ」は白を抑えた灰色で、目が疲れにくくなります。',
             control: ctl(FlDropdown<bool>(
@@ -144,7 +144,7 @@ class SettingsPage extends StatelessWidget {
               onChanged: store.setSoftLight,
             )),
           ),
-          Km1SettingRow(
+          FlSettingRow(
             title: '週の始まり',
             control: ctl(FlDropdown<bool>(
               items: const [true, false],
@@ -153,19 +153,18 @@ class SettingsPage extends StatelessWidget {
               onChanged: store.setWeekStartsSunday,
             )),
           ),
-          Km1SettingRow(
+          FlSettingRow(
             title: '土日を色分けする',
             description: '土曜は青、日曜は赤で表示します。',
             switchValue: store.weekendColors,
             onSwitch: store.setWeekendColors,
-            switchBuilder: _flSwitch,
           ),
         ]),
         SizedBox(height: Km1Space.xxxl),
 
         // ---- 授業 ----
-        Km1SettingGroup(title: '授業の時限', children: [
-          Km1SettingRow(
+        FlGroup(title: '授業の時限', children: [
+          FlSettingRow(
             title: periods.isEmpty
                 ? '設定されていません'
                 : '1限 ${fmtPeriodMin(periods.first.$1)}〜${fmtPeriodMin(periods.first.$2)} ／ '
@@ -182,17 +181,17 @@ class SettingsPage extends StatelessWidget {
         SizedBox(height: Km1Space.xxxl),
 
         // ---- 通知 ----
-        Km1SettingGroup(title: '最初から付ける通知', children: [
+        FlGroup(title: '最初から付ける通知', children: [
           Padding(
             padding: EdgeInsets.only(top: Km1Space.sm),
             child: Text('新しく作る予定・締め切り（取り込みを含む）に、最初から入れておく通知です。あとから1件ずつ変えられます。',
                 style: FlText.caption1.copyWith(color: Fl.fg3)),
           ),
-          Km1SettingRow(title: '時刻のある予定', control: def('timed', false)),
-          Km1SettingRow(title: '終日の予定', control: def('allDay', true)),
-          Km1SettingRow(title: '締め切り（時刻なし）', control: def('deadline', true)),
+          FlSettingRow(title: '時刻のある予定', control: def('timed', false)),
+          FlSettingRow(title: '終日の予定', control: def('allDay', true)),
+          FlSettingRow(title: '締め切り（時刻なし）', control: def('deadline', true)),
           // 朝のまとめ（通知サーバーが送る。アプリを閉じていても届く）
-          Km1SettingRow(
+          FlSettingRow(
             key: ValueKey('digest-on'),
             title: '朝のまとめを受け取る',
             description: acc.signedIn
@@ -200,10 +199,9 @@ class SettingsPage extends StatelessWidget {
                 : 'ログインして「この端末で受け取る」にすると使えます。',
             switchValue: store.digestOn,
             onSwitch: (v) => store.setDigest(on: v),
-            switchBuilder: _flSwitch,
           ),
           if (store.digestOn)
-            Km1SettingRow(
+            FlSettingRow(
               title: '朝のまとめの時刻',
               control: ctl(FlPickerField(
                 key: ValueKey('digest-time'),
@@ -219,7 +217,7 @@ class SettingsPage extends StatelessWidget {
         SizedBox(height: Km1Space.xxxl),
 
         // ---- 予定の共有 ----
-        Km1SettingGroup(title: '予定の共有', children: [
+        FlGroup(title: '予定の共有', children: [
           note('リンクで見せる（AI に渡す用）か、メールアドレスで招待して見せる・編集してもらうことができます。'),
           if (acc.signedIn)
             SharingSection(sharing: acc.sharing, myEmail: acc.user?.email ?? '')
@@ -230,14 +228,14 @@ class SettingsPage extends StatelessWidget {
         SizedBox(height: Km1Space.xxxl),
 
         // ---- Claude と連携 ----
-        Km1SettingGroup(title: 'Claude と連携', children: [
+        FlGroup(title: 'Claude と連携', children: [
           note('Claude（AI）に、この予定とタスクを読んだり、追加・変更してもらったりできます。メールで共有しなくても、自分のログインのまま使えます。'),
           ClaudeConnectorSection(signedIn: acc.signedIn),
         ]),
         SizedBox(height: Km1Space.xxxl),
 
         // ---- この端末だけ ----
-        Km1SettingGroup(title: 'この端末だけの設定', children: [
+        FlGroup(title: 'この端末だけの設定', children: [
           note('端末ごとに決めるものです。アカウントには保存しません。'),
           if (acc.signedIn)
             PushSection(push: acc.push)
@@ -250,7 +248,7 @@ class SettingsPage extends StatelessWidget {
           ],
         ]),
         SizedBox(height: Km1Space.xxxl),
-        Km1SettingGroup(title: 'この端末のデータ', children: [
+        FlGroup(title: 'この端末のデータ', children: [
           note('共用のパソコンや、ほかの人も触る端末で使うときに選びます。'),
           DeviceDataSection(),
         ]),
@@ -261,7 +259,3 @@ class SettingsPage extends StatelessWidget {
     );
   }
 }
-
-/// 設定の行のスイッチは、アプリのほかの場所と同じ FlSwitch の絵にする（KM1 の Km1SettingRow.switchBuilder）
-Widget _flSwitch(bool value, ValueChanged<bool>? onChanged) =>
-    FlSwitch(value: value, onChanged: onChanged ?? (_) {});

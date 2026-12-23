@@ -149,7 +149,7 @@ Future<void> _tour(WidgetTester tester, Size size) async {
 
   // 予定の追加（編集画面）
   if (wide) {
-    await tester.tap(find.text('新しい予定'));
+    await tester.tap(find.text('予定を追加').first);
     await tester.pumpAndSettle();
   } else {
     await _addMenu(tester, '予定を作る');
@@ -157,31 +157,23 @@ Future<void> _tour(WidgetTester tester, Size size) async {
   await _closeTop(tester);
 
   if (wide) {
-    await _tapInList(tester, 'メールなどから取り込む', near: 'マイカレンダー');
-    await _closeTop(tester);
-    await _tapInList(tester, '設定', near: 'マイカレンダー');
+    await _tapInList(tester, '空き時間の候補をコピー', near: 'マイカレンダー');
     await _closeTop(tester);
   } else {
-    // 下のナビ: To Do・取り込み・カレンダー
-    await tester.tap(find.text('To Do').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('詳しく入力'));
-    await tester.pumpAndSettle();
-    await _closeTop(tester);
-    await tester.tap(find.text('カレンダー').last);
-    await tester.pumpAndSettle();
-    // 取り込み・付箋は「＋」のメニューから
-    await _addMenu(tester, '貼り付けて取り込む');
-    await _closeTop(tester);
     await _addMenu(tester, '付箋を貼る');
     await _closeTop(tester);
-    // その他 → 設定
-    await tester.tap(find.byTooltip('その他'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('設定').last);
-    await tester.pumpAndSettle();
-    await _closeTop(tester);
   }
+  // 帯のメニュー: To Do・取り込み・設定・予定
+  await tester.tap(find.text('To Do').first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('詳しく入力'));
+  await tester.pumpAndSettle();
+  await _closeTop(tester);
+  for (final t in ['取り込み', '設定', '予定']) {
+    await tester.tap(find.text(t).last);
+    await tester.pumpAndSettle();
+  }
+  expect(find.byTooltip('表示形式'), findsOneWidget);
 }
 
 void main() {
@@ -244,7 +236,7 @@ void main() {
       tester.view.physicalSize = Size(1400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      const labels = ['新しい予定', 'マイカレンダー', '授業', 'タスクの期限', '設定', 'To Do', 'マイデイ'];
+      const labels = ['予定を追加', 'マイカレンダー', '授業', 'タスクの期限', '設定', 'To Do', 'マイデイ'];
       Map<String, Rect>? base;
       for (final (mode, soft) in [('light', false), ('light', true), ('gray', true), ('dark', true)]) {
         final store = await _stressStore();

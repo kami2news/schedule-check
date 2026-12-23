@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:schedule_check/main.dart';
 import 'package:schedule_check/models.dart';
 import 'package:schedule_check/store.dart';
+import 'package:schedule_check/ui/import_page.dart';
 import 'package:schedule_check/ui/controller.dart';
 import 'package:schedule_check/ui/edit_pages.dart';
 import 'package:schedule_check/ui/fluent.dart';
-import 'package:schedule_check/ui/fluent_extras.dart';
 import 'package:schedule_check/ui/month_view.dart';
 import 'package:schedule_check/ui/time_grid.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -62,8 +62,8 @@ void main() {
     await tester.pumpWidget(ScheduleApp(store: store));
     await tester.pumpAndSettle();
 
-    expect(find.text('新しい予定'), findsOneWidget);
-    expect(find.text('To Do'), findsOneWidget);
+    expect(find.text('予定を追加'), findsOneWidget);
+    expect(find.text('To Do'), findsNWidgets(2)); // 帯のメニューと、右の列
     expect(find.textContaining('テスト授業'), findsOneWidget);
     expect(find.textContaining('重なる予定'), findsOneWidget);
     expect(find.text('レポート提出'), findsWidgets);
@@ -190,10 +190,10 @@ void main() {
     final store = await _storeWithSamples();
     await pumpWide(tester, store);
 
-    await tester.tap(find.text('メールなどから取り込む'));
+    await tester.tap(find.text('取り込み'));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)),
+        find.descendant(of: find.byType(ImportPage), matching: find.byType(TextField)),
         '12/1 3限 環境化学 補講\n提出期限：12月5日 0:00 実験レポート');
     await tester.tap(find.text('解析する'));
     await tester.pumpAndSettle();
@@ -261,10 +261,10 @@ void main() {
     final store = await _storeWithSamples();
     store.setPeriods(const [(540, 590), (600, 650), (660, 710), (720, 770)]);
     await pumpWide(tester, store);
-    await tester.tap(find.text('メールなどから取り込む'));
+    await tester.tap(find.text('取り込み'));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)),
+        find.descendant(of: find.byType(ImportPage), matching: find.byType(TextField)),
         '12/2 集中講義');
     await tester.tap(find.text('解析する'));
     await tester.pumpAndSettle();
@@ -286,10 +286,10 @@ void main() {
     store.setPeriods(const [(540, 630), (640, 730), (780, 870), (880, 970)]);
     await pumpWide(tester, store);
 
-    await tester.tap(find.text('メールなどから取り込む'));
+    await tester.tap(find.text('取り込み'));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)),
+        find.descendant(of: find.byType(ImportPage), matching: find.byType(TextField)),
         '12/1 地学実験');
     await tester.tap(find.text('解析する'));
     await tester.pumpAndSettle();
@@ -335,14 +335,14 @@ void main() {
     await tester.tap(find.text('To Do'));
     await tester.pumpAndSettle();
     expect(find.text('レポート提出'), findsWidgets);
+    // 端末の「戻る」で予定に戻る
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('表示形式'), findsOneWidget);
 
-    // 下のタブはカレンダーと To Do の 2 つ。取り込みは「＋」のメニューから
-    expect(find.text('取り込み'), findsNothing);
-    await tester.tap(find.text('カレンダー').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('追加'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('貼り付けて取り込む'));
+
+    // 下のメニューは 予定・To Do・取り込み・設定 の 4 つ
+    await tester.tap(find.text('取り込み'));
     await tester.pumpAndSettle();
     expect(find.text('解析する'), findsOneWidget);
   });
@@ -596,9 +596,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(Fl.isDark, isFalse);
 
-    await tester.tap(find.byType(FlThemeButton));
+    // 設定の「テーマ」から選ぶ
+    await tester.tap(find.text('設定'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ダーク'));
+    await tester.tap(find.text('システムに合わせる'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ダーク').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('予定').first);
     await tester.pumpAndSettle();
 
     expect(Fl.isDark, isTrue);
@@ -646,7 +651,7 @@ void main() {
 
     await tester.pumpWidget(ScheduleApp(store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('新しい予定'));
+    await tester.tap(find.text('予定を追加').first);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('保存'));

@@ -19,6 +19,12 @@ dependencies:
       url: https://github.com/kami2news/km1-design-system
       path: flutter/km1
       ref: km1-flutter-v1.5.0
+  # KM2 デザイン標準（色・書体・外枠・メニュー）。KM1 は、まだ移していない部品のために残している
+  km2:
+    git:
+      url: https://github.com/kami2news/km2-design-system
+      path: flutter/km2
+      ref: ccf450ef0f5e4e3ea93f9e68363fa5993397a71f # v0.2.0
   # Microsoft 公式の Fluent System Icons
   fluentui_system_icons: ^1.1.270
   shared_preferences: ^2.2.3
@@ -39,14 +45,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  fonts:
-    # KM1 の書体 Noto Sans JP（SIL OFL 1.1, assets/fonts/OFL-NotoSansJP.txt）。
-    # 英数字・記号だけを切り出して同梱（各 84KB）。日本語の字形は Web では Flutter が
-    # Noto Sans JP を自動で読み込み、アプリでは各 OS の日本語フォントに任せる。
-    # 名前を「Noto Sans JP」にすると、Web で日本語の自動読み込みが働かず文字化けするので別名にする
-    - family: KM1 Latin
-      fonts:
-        - asset: assets/fonts/NotoSansJP-Latin-400.ttf
-          weight: 400
-        - asset: assets/fonts/NotoSansJP-Latin-600.ttf
-          weight: 600

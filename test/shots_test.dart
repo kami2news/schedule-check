@@ -38,9 +38,9 @@ void main() {
   if (!km1Shots) return;
   km1SetUpFonts();
   setUpAll(() async {
-    final l = FontLoader('KM1 Latin')
-      ..addFont(rootBundle.load('assets/fonts/NotoSansJP-Latin-400.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/NotoSansJP-Latin-600.ttf'));
+    final l = FontLoader('packages/km2/KM2Gothic')
+      ..addFont(rootBundle.load('packages/km2/fonts/KM2Gothic-Regular.ttf'))
+      ..addFont(rootBundle.load('packages/km2/fonts/KM2Gothic-Bold.ttf'));
     await l.load();
     for (final f in ['Regular', 'Filled']) {
       await (FontLoader('packages/fluentui_system_icons/FluentSystemIcons-$f')
@@ -66,7 +66,7 @@ void main() {
       }
       await shot('calendar');
       if (w > 1000) {
-        await t.tap(find.text('新しい予定'));
+        await t.tap(find.text('予定を追加').first);
       } else {
         await t.tap(find.byTooltip('追加'));
         await t.pumpAndSettle();
@@ -75,21 +75,17 @@ void main() {
       await t.pumpAndSettle();
       await shot('edit');
       await close();
-      if (w > 1000) {
-        await t.tap(find.text('設定').last);
-      } else {
-        await t.tap(find.byTooltip('その他'));
+      for (final (label, name) in [('To Do', 'todo'), ('取り込み', 'import'), ('設定', 'settings'), ('予定', 'back')]) {
+        await t.tap(find.text(label).last);
         await t.pumpAndSettle();
-        await t.tap(find.text('設定').last);
+        if (name != 'back') await shot(name);
       }
+      await t.tap(find.byTooltip('表示形式'));
       await t.pumpAndSettle();
-      await shot('settings');
-      await close();
-      if (w < 1000) {
-        await t.tap(find.text('To Do').last);
-        await t.pumpAndSettle();
-        await shot('todo');
-      }
+      await shot('menu');
+      await t.tap(find.text('月').last);
+      await t.pumpAndSettle();
+      await shot('month');
       debugDefaultTargetPlatformOverride = null;
     });
   }

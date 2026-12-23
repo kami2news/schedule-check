@@ -58,15 +58,15 @@ void main() {
     await tester.pumpWidget(ScheduleApp(store: store));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('メールなどから取り込む'));
+    await tester.tap(find.text('取り込み'));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)),
+        find.descendant(of: find.byType(ImportPage), matching: find.byType(TextField)),
         '今日 11:00-13:00 打ち合わせ');
     await tester.tap(find.text('解析する'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('登録せずに仮に置いて比べる'), 200,
-        scrollable: find.descendant(of: find.byType(Dialog), matching: find.byType(Scrollable)).first);
+        scrollable: find.descendant(of: find.byType(ImportPage), matching: find.byType(Scrollable)).first);
     await tester.tap(find.text('登録せずに仮に置いて比べる'));
     await tester.pumpAndSettle();
     expect(store.events.length, 1); // 登録はしない
@@ -84,10 +84,10 @@ void main() {
     ImportPage.shareLoader = (t) async => (ownerName: '佐藤', items: [
           ShareItem(date: today, title: 'ゼミ', calendar: '授業', color: 0, start: 15 * 60, end: 16 * 60),
         ]);
-    await tester.tap(find.text('メールなどから取り込む'));
+    await tester.tap(find.text('取り込み'));
     await tester.pumpAndSettle();
     await tester.enterText(
-        find.descendant(of: find.byType(Dialog), matching: find.byType(TextField)),
+        find.descendant(of: find.byType(ImportPage), matching: find.byType(TextField)),
         'https://example.github.io/schedule-check/?share=abcdefgh12345678');
     await tester.tap(find.text('解析する'));
     await tester.pumpAndSettle();

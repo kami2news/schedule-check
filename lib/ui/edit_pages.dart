@@ -15,7 +15,7 @@ import 'widgets.dart';
 /// 広い画面ではダイアログ、狭い画面では全画面で開く
 Future<void> _openEditor(BuildContext context, Widget page) {
   if (useDialog(context)) {
-    return showFlDialog<void>(context, child: page, maxHeight: 680);
+    return showFlDialog<void>(context, child: page, maxHeight: 680, side: true);
   }
   return Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => page));
@@ -497,7 +497,7 @@ class _EventEditPageState extends State<EventEditPage> {
   /// まとまりの見出し（KM1 D65: 見出しの下に紺の太い罫）/ group heading over a navy rule
   Widget _groupHead(String title, {bool first = false}) => Padding(
         padding: EdgeInsets.only(top: first ? 0 : Km1Space.xl, bottom: Km1Space.md),
-        child: Km1SettingGroup(title: title, children: const []),
+        child: FlGroup(title: title, children: const []),
       );
 
   @override
@@ -1220,15 +1220,15 @@ class _DayChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      customBorder: CircleBorder(),
+      borderRadius: BorderRadius.circular(Fl.r4),
       onTap: onTap,
       child: Container(
-        // KM1 のチップ: PC 32px、タッチ 44px
+        // PC 32px、タッチ 44px
         width: Fl.touch ? 44 : 32,
         height: Fl.touch ? 44 : 32,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
+          borderRadius: BorderRadius.circular(Fl.r4),
           color: selected ? Fl.brand : Colors.transparent,
           border: Border.all(color: selected ? Fl.brand : Fl.stroke1),
         ),

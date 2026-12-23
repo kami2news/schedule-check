@@ -1,7 +1,7 @@
 # スケジュール確認アプリ (schedule-check)
 
 バイトのシフト・授業（時間割）・締め切りをまとめて確認する Flutter アプリです。
-見た目は Microsoft Fluent 2（Outlook カレンダー + Microsoft To Do）に合わせています。
+見た目は自分用のデザイン標準 [KM2](https://github.com/kami2news/km2-design-system) に合わせています。使い勝手は Outlook カレンダーと Microsoft To Do を手本にしています。
 
 - 公開先: https://kami2news.github.io/schedule-check/ （`main` に push すると自動で更新）
 - プライバシーポリシー: https://kami2news.github.io/schedule-check/privacy.html （[PRIVACY.md](PRIVACY.md)）
@@ -37,7 +37,7 @@ lib/
   notify/                開いている間の通知
   push/                  閉じていても届く通知（Web プッシュ）のアプリ側
   sync/                  アカウントと Firebase 同期
-  ui/                    画面（Fluent 2 の部品は fluent.dart / fluent_extras.dart）
+  ui/                    画面（共通の部品は fluent.dart / fluent_extras.dart）
 server/                  通知を送るサーバー（Node.js、Railway 用）
 mcp/                     Claude 用コネクタ（MCP サーバー、Node.js、Railway 用）
 web/                     push.js / push-sw.js（通知の受け取り口）
@@ -46,7 +46,7 @@ docs/
   FIREBASE_SETUP.md      Firebase の設定
   PUSH_SETUP.md          閉じていても届く通知の設定（Railway）
   MCP_SETUP.md           Claude とつなぐ（カスタムコネクタ）の設定
-DESIGN.md                デザインの標準（Fluent 2 とアレンジの記録）
+DESIGN.md                デザインの標準（KM2 と、このアプリで決めたこと）
 firestore.rules          Firestore のルール
 ```
 
@@ -66,5 +66,5 @@ cd server && npm ci && npm test   # 通知サーバー
 
 ## デザイン
 
-標準は Microsoft Fluent 2 です。トークンと、このアプリでのアレンジは [DESIGN.md](DESIGN.md) にまとめています。
-デザインは自分用のデザイン標準 KM1（Fluent 2 準拠）に従います。書体は [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)（SIL OFL。英数字だけを切り出して同梱）、アイコンは KM1 のアイコン（KM1 の Flutter パッケージ `package:km1`、`km1-flutter-v1.4.0`。KM1 にない記号だけ [Fluent System Icons](https://pub.dev/packages/fluentui_system_icons)）です。
+自分用のデザイン標準 [KM2](https://github.com/kami2news/km2-design-system) に従います。色・形・外枠と、このアプリで決めたことは [DESIGN.md](DESIGN.md) にまとめています。
+書体は KM2 Gothic（KM2 のパッケージに同梱）です。アイコンは、KM2 に移し終えるまで KM1 のもの（`package:km1`）と [Fluent System Icons](https://pub.dev/packages/fluentui_system_icons) を使います。

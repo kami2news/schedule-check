@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:km2/km2.dart' show Km2PageBar;
 
 import '../models.dart';
 import '../store.dart';
@@ -29,10 +30,10 @@ extension TodoListX on TodoList {
 }
 
 class TodoPanel extends StatefulWidget {
-  const TodoPanel({super.key, this.trailing});
+  const TodoPanel({super.key, this.page = false});
 
-  /// 見出しの右端に置くもの（狭い画面ではテーマ切り替え）
-  final Widget? trailing;
+  /// メニューの「To Do」で開いた画面か（false は、広い画面で予定の右に並べる列）
+  final bool page;
 
   @override
   State<TodoPanel> createState() => _TodoPanelState();
@@ -120,22 +121,13 @@ class _TodoPanelState extends State<TodoPanel> {
     int countOf(TodoList l) =>
         store.tasks.where((t) => !t.done && l.matches(t, today)).length;
 
-    return Column(
+    final list = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
-          child: Row(
-            children: [
-              FlIcon(FluentIcons.task_list_ltr_24_filled,
-                  size: 22, color: Fl.brandFg),
-              SizedBox(width: 8),
-              Text('To Do', style: FlText.subtitle1),
-              Spacer(),
-              if (widget.trailing != null) widget.trailing!,
-            ],
-          ),
-        ),
+        if (!widget.page)
+          Padding(padding: EdgeInsets.fromLTRB(12, 14, 12, 6), child: Text('To Do', style: FlText.body1Strong))
+        else
+          SizedBox(height: Fl.touch ? 8 : 0),
         FlTabList(
           labels: [for (final l in TodoList.values) l.label],
           counts: [for (final l in TodoList.values) countOf(l)],
@@ -188,13 +180,13 @@ class _TodoPanelState extends State<TodoPanel> {
               // 空の状態（KM1: 一覧が入る位置に左寄せで、何がないかと次にあるもの）
               if (open.isEmpty && done.isEmpty)
                 Padding(
-                  padding: EdgeInsets.fromLTRB(16, 16, 16, 24),
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, 24),
                   child: Builder(builder: (context) {
                     final next = store.tasks
                         .where((t) => !t.done && t.due != null && t.due!.isAfter(today))
                         .toList()
                       ..sort(compareTasks);
-                    return Km1EmptyState(
+                    return FlEmpty(
                       title: _list == TodoList.myDay ? '今日が期限のタスクはありません' : 'タスクはありません',
                       body: _list == TodoList.myDay && next.isNotEmpty
                           ? '次の期限は ${fmtDate(next.first.due!)}の「${next.first.title}」です。'
@@ -229,6 +221,11 @@ class _TodoPanelState extends State<TodoPanel> {
         ),
       ],
     );
+    if (!widget.page) return list;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Km2PageBar('To Do'),
+      Expanded(child: Align(alignment: Alignment.topLeft, child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 720), child: list))),
+    ]);
   }
 }
 
@@ -243,13 +240,9 @@ class _TaskRow extends StatelessWidget {
     final info = dueInfo(context, t);
     final linked = StoreScope.of(context).eventOf(t);
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      padding: EdgeInsets.symmetric(horizontal: 12),
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Fl.bg1,
-          borderRadius: BorderRadius.circular(Fl.r4),
-          boxShadow: Fl.shadow2,
-        ),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: Fl.stroke3))),
         child: Material(
           color: Colors.transparent,
           borderRadius: BorderRadius.circular(Fl.r4),
@@ -260,7 +253,6 @@ class _TaskRow extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
-                  SizedBox(width: 4),
                   FlCheckCircle(
                     checked: t.done,
                     onTap: () => StoreScope.read(context).toggleTask(t.id),

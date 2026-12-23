@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
+import 'package:km2/km2.dart' show Km2Theme;
 
 import '../models.dart';
 import '../store.dart';
@@ -10,10 +11,8 @@ import 'edit_pages.dart';
 import 'finder_pages.dart';
 import 'fluent.dart';
 import 'fluent_extras.dart';
-import 'import_page.dart' show openImport;
 import 'mini_month.dart';
 import 'help_page.dart';
-import 'settings_page.dart';
 import 'sticky_layer.dart';
 import 'sidebar.dart';
 import 'month_view.dart';
@@ -51,7 +50,7 @@ class _CalendarPageState extends State<CalendarPage> {
     }
   }
 
-  Widget _viewMenu(CalendarController c, {bool compact = false}) {
+  Widget _viewMenu(CalendarController c, {bool compact = false, bool band = false}) {
     Widget item(String label, bool on) => Row(
           children: [
             SizedBox(
@@ -93,16 +92,15 @@ class _CalendarPageState extends State<CalendarPage> {
         height: Fl.target,
         padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
         decoration: BoxDecoration(
-          color: Fl.bg1,
-          border: Border.all(color: Fl.stroke1),
+          border: Border.all(color: band ? Colors.white : Fl.stroke1),
           borderRadius: BorderRadius.circular(Fl.r4),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(c.viewLabel, style: FlText.body1Strong),
+            Text(c.viewLabel, style: FlText.body1.copyWith(color: band ? Colors.white : null)),
             SizedBox(width: 6),
-            FlIcon(FluentIcons.chevron_down_24_regular, size: 14),
+            FlIcon(FluentIcons.chevron_down_24_regular, size: 14, color: band ? Colors.white : Fl.fg1),
           ],
         ),
       ),
@@ -136,27 +134,29 @@ class _CalendarPageState extends State<CalendarPage> {
 
   Widget _header(BuildContext context, CalendarController c) {
     final compact = widget.compact;
-    final todayButton = compact
-        ? OutlinedButton(onPressed: c.goToday, child: Text('今日'))
-        : OutlinedButton.icon(
+    // スマホの見出しは帯の色の上に置く。タブレットでは帯がすぐ上にあるので、白い面のまま
+    final band = compact && Km2Theme.of(context).phone, onBand = band ? Colors.white : Fl.fg1;
+    final todayButton = band
+        ? OutlinedButton(
             onPressed: c.goToday,
-            icon: FlIcon(FluentIcons.calendar_ltr_24_regular, size: 16),
-            label: Text('今日'),
-          );
+            style: OutlinedButton.styleFrom(backgroundColor: Colors.transparent, foregroundColor: Colors.white, side: BorderSide(color: Colors.white), minimumSize: Size(44, Fl.target), padding: EdgeInsets.symmetric(horizontal: 8)),
+            child: Text('今日'))
+        : OutlinedButton(onPressed: c.goToday, child: Text('今日'));
 
     final arrows = [
       IconButton(
         tooltip: '前へ',
-        icon: FlIcon(FluentIcons.chevron_left_24_regular),
+        icon: FlIcon(FluentIcons.chevron_left_24_regular, color: onBand),
         onPressed: () => c.step(-1),
       ),
       IconButton(
         tooltip: '次へ',
-        icon: FlIcon(FluentIcons.chevron_right_24_regular),
+        icon: FlIcon(FluentIcons.chevron_right_24_regular, color: onBand),
         onPressed: () => c.step(1),
       ),
     ];
 
+    final onDate = _showMini ? (band ? Fl.topBar : Colors.white) : onBand;
     final titleStyle = compact ? FlText.subtitle2 : FlText.subtitle1;
     final titleText = compact ? _compactTitle(context, c) : c.title;
     final Widget title = compact
@@ -165,23 +165,21 @@ class _CalendarPageState extends State<CalendarPage> {
             key: ValueKey('date-sheet'),
             borderRadius: BorderRadius.circular(Fl.r4),
             onTap: () => setState(() => _showMini = !_showMini),
-            // 押せることがわかるよう、枠の付いたボタンの形にする（カレンダーのアイコン + 日付 + ▼）
+            // 押せることがわかるよう、枠の付いたボタンの形にする（日付 + ▼）
             child: Container(
               height: Fl.target,
               padding: EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
-                color: _showMini ? Fl.brandTint : Fl.bg1,
+                color: _showMini ? (band ? Colors.white : Fl.brand) : null,
                 borderRadius: BorderRadius.circular(Fl.r4),
-                border: Border.all(color: _showMini ? Fl.brandFg : Fl.stroke1),
+                border: Border.all(color: band ? Colors.white : Fl.stroke1),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  FlIcon(FluentIcons.calendar_ltr_24_regular, size: 16, color: Fl.brandFg),
-                  SizedBox(width: 6),
                   Flexible(
                     child: Text(titleText,
-                        style: titleStyle, overflow: TextOverflow.ellipsis),
+                        style: titleStyle.copyWith(color: onDate), overflow: TextOverflow.ellipsis),
                   ),
                   SizedBox(width: 4),
                   FlIcon(
@@ -189,6 +187,7 @@ class _CalendarPageState extends State<CalendarPage> {
                         ? FluentIcons.chevron_up_24_regular
                         : FluentIcons.chevron_down_24_regular,
                     size: 16,
+                    color: onDate,
                   ),
                 ],
               ),
@@ -196,23 +195,30 @@ class _CalendarPageState extends State<CalendarPage> {
           )
         : Text(titleText, style: titleStyle);
 
-    return Padding(
+    return Container(
+      color: band ? Fl.topBar : null,
       padding: compact
-          ? EdgeInsets.fromLTRB(12, 8, 12, 8)
+          ? EdgeInsets.fromLTRB(12, 6, 12, 6)
           : EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(
         children: [
-          if (!compact) ...[
-            todayButton,
-            SizedBox(width: 4),
-            ...arrows,
-            SizedBox(width: 8),
+          if (compact)
+            Expanded(child: Align(alignment: Alignment.centerLeft, child: title))
+          else ...[
+            Expanded(
+              child: Row(children: [
+                Flexible(child: title),
+                SizedBox(width: 8),
+                ...arrows,
+                SizedBox(width: 4),
+                todayButton,
+              ]),
+            ),
           ],
-          Expanded(child: Align(alignment: Alignment.centerLeft, child: title)),
           if (compact) ...[
             // 表示形式（日・2日…7日・週・月）は見出しの行のプルダウンで選ぶ
             SizedBox(width: 6),
-            _viewMenu(c, compact: true),
+            _viewMenu(c, compact: true, band: band),
             SizedBox(width: 4),
             // 「今日」は今日から離れたときだけ（狭い画面の見出しは 日付▼・…・＋ を基本にする）
             if (!_showsToday(c)) todayButton,
@@ -231,7 +237,7 @@ class _CalendarPageState extends State<CalendarPage> {
             PopupMenuButton<String>(
               tooltip: 'その他',
               position: PopupMenuPosition.under,
-              icon: FlIcon(FluentIcons.more_vertical_24_regular, size: 20),
+              icon: FlIcon(FluentIcons.more_vertical_24_regular, size: 20, color: onBand),
               onSelected: (v) async {
                 switch (v) {
                   case 'search':
@@ -252,8 +258,6 @@ class _CalendarPageState extends State<CalendarPage> {
                         initial: cur,
                         confirmLabel: '変更');
                     if (m != null) store.setThemeMode(m.name);
-                  case 'settings':
-                    openSettings(context);
                   case 'help':
                     openHelp(context);
                 }
@@ -264,7 +268,6 @@ class _CalendarPageState extends State<CalendarPage> {
                   ('free', FluentIcons.calendar_search_20_regular, '空き時間を探す'),
                   ('account', FluentIcons.person_24_regular, 'アカウント'),
                   ('theme', FluentIcons.weather_moon_24_regular, '表示テーマ'),
-                  ('settings', FluentIcons.settings_24_regular, '設定'),
                   ('help', FluentIcons.question_circle_24_regular, '使い方'),
                 ])
                   PopupMenuItem<String>(
@@ -291,8 +294,6 @@ class _CalendarPageState extends State<CalendarPage> {
                     openEventEditor(context, date: c.selected);
                   case 'task':
                     openTaskEditor(context, due: c.selected);
-                  case 'import':
-                    openImport(context);
                   case 'sticky':
                     openNewSticky(context);
                 }
@@ -301,7 +302,6 @@ class _CalendarPageState extends State<CalendarPage> {
                 for (final (v, icon, label) in [
                   ('event', FluentIcons.calendar_add_24_regular, '予定を作る'),
                   ('task', FluentIcons.task_list_ltr_24_regular, 'タスクを作る'),
-                  ('import', FluentIcons.clipboard_paste_24_regular, '貼り付けて取り込む'),
                   ('sticky', FluentIcons.note_24_regular, '付箋を貼る'),
                 ])
                   PopupMenuItem<String>(
@@ -319,11 +319,10 @@ class _CalendarPageState extends State<CalendarPage> {
                 height: Fl.target,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: Fl.brand,
+                  color: band ? Colors.white : Fl.brand,
                   borderRadius: BorderRadius.circular(Fl.r4),
                 ),
-                // 紺の塗りの上なので白で描く（淡い面は付けない）
-                child: FlIcon(FluentIcons.add_24_regular, size: 20, color: Colors.white),
+                child: FlIcon(FluentIcons.add_24_regular, size: 20, color: band ? Fl.topBar : Colors.white),
               ),
             ),
           ],
@@ -367,7 +366,7 @@ class _CalendarPageState extends State<CalendarPage> {
             _header(context, c),
             // ほかの人の予定を仮に置いて比べているとき
             CompareBanner(),
-            Divider(height: 1),
+            if (!Km2Theme.of(context).phone) Divider(height: 1),
             // スクロールは連続して流れ、スライドはページごとに切り替わる（各表示の中で処理）
             // 付箋（予定のメモ）はカレンダーの上に重ねる
             Expanded(

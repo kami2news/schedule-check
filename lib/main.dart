@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:km2/km2.dart' show Km2Button, Km2PageBar, Km2Shell, Km2TabItem, Km2Theme;
 import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
@@ -10,6 +11,8 @@ import 'compare.dart';
 import 'device_security.dart';
 import 'kv.dart';
 import 'store.dart';
+import 'models.dart' show dateOnly;
+import 'ui/settings_page.dart';
 import 'ui/lock_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'sync/account.dart';
@@ -233,8 +236,13 @@ class _ScheduleAppState extends State<ScheduleApp> with WidgetsBindingObserver {
         supportedLocales: [Locale('ja'), Locale('en')],
         // Material・Cupertino・Widgets の日本語化をまとめて指定
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        builder: (context, child) => _BottomInset(
-            child: SwipeGuardListener(child: child ?? SizedBox.shrink())),
+        // 重ねて開く画面の中でも KM2 の部品を使えるように、色をここで渡す
+        builder: (context, child) => Km2Theme(
+          colors: Fl.km2,
+          touch: Fl.touch,
+          phone: MediaQuery.sizeOf(context).width / (MediaQuery.textScalerOf(context).scale(14) / 14) < 720,
+          child: _BottomInset(child: SwipeGuardListener(child: child ?? SizedBox.shrink())),
+        ),
         home: widget.shareToken == null || widget.shareToken!.isEmpty
             ? HomeShell()
             : SharedLinkPage(
@@ -255,8 +263,8 @@ class _ScheduleAppState extends State<ScheduleApp> with WidgetsBindingObserver {
   }
 }
 
-/// 広い画面: サイドバー + カレンダー + To Do の3ペイン
-/// 狭い画面: 下のタブで カレンダー / To Do / 取り込み を切り替え
+/// 外枠（帯とメニュー）は KM2 の Km2Shell が持つ。PC は上の帯、スマホは下に見出しが並ぶ。
+/// 「予定」は、広い画面では 左の列 + カレンダー + To Do の 3 列、狭い画面ではカレンダーだけ
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -268,12 +276,8 @@ class _HomeShellState extends State<HomeShell> {
   CalendarController? _cal;
   int _tab = 0;
 
-  static const _navItems = [
-    FlNavItem('カレンダー', FluentIcons.calendar_ltr_24_regular,
-        FluentIcons.calendar_ltr_24_filled),
-    FlNavItem('To Do', FluentIcons.task_list_ltr_24_regular,
-        FluentIcons.task_list_ltr_24_filled),
-  ];
+  // メニューの順番: 予定・To Do・取り込み・設定
+  static const _calendar = 0, _todo = 1;
 
   @override
   void didChangeDependencies() {
@@ -312,145 +316,112 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
-  void _openImport() => openImport(context);
+  int _importRun = 0;
+
+  /// 取り込みで仮に置いた・付箋にしたあと。欄を空に戻して、予定へ移る
+  void _imported() {
+    _importRun++;
+    _go(_calendar);
+  }
+
+  void _go(int i) {
+    setState(() => _tab = i);
+    // 次に開いたときは、予定か To Do から始める
+    if (i <= _todo) StoreScope.read(context).setUiValue('tab', '$i');
+  }
 
   @override
   Widget build(BuildContext context) {
-    final cal = _cal!;
-    final wide = isWide(context);
+    final cal = _cal!, store = StoreScope.of(context), signedIn = AccountScope.of(context).signedIn;
+    final wide = isWide(context), today = dateOnly(DateTime.now());
     // ステータスバー（時計・電池の帯）の後ろの色を、画面のいちばん上の色にそろえる
-    final top = wide || standaloneInsets().top > 0
-        ? Fl.topBar
-        : (_tab == 1 ? Fl.sidePane : Fl.wall);
-    WidgetsBinding.instance.addPostFrameCallback((_) => setPageColor(top));
-
-    if (wide) {
-      return Scaffold(
-        backgroundColor: Fl.side,
-        body: Column(
-          children: [
-            FlTopBar(
-              title: 'スケジュール確認',
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                // Outlook と同じく、上部バーに検索欄
-                _TopSearchBox(onTap: () => openSearch(context, cal)),
-                SizedBox(width: 8),
-                FlAccountButton(onDark: true),
-                FlThemeButton(onDark: true),
-                // 使い方（トリセツ）
-                IconButton(
-                  tooltip: '使い方',
-                  onPressed: () => openHelp(context),
-                  icon: FlIcon(FluentIcons.question_circle_24_regular,
-                      size: 20, color: Colors.white),
-                ),
-              ]),
-            ),
-            // 新しいバージョンのお知らせ・初めての人への案内
-            UpdateBanner(),
-            FirstRunBanner(),
-            // 1 枚の面（KM1 の外枠 D63 と同じ）: 左の列・カレンダー・To Do をカードにせず、線で区切る
-            // （2026-12-05、案 A。前は灰色の地に白いカードを並べていた）
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    width: 264,
-                    decoration: BoxDecoration(
-                        color: Fl.side, border: Border(right: BorderSide(color: Fl.stroke2))),
-                    child: Column(children: [
-                      Expanded(
-                        child: CalendarSidebar(controller: cal, onImport: _openImport),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-                        child: Align(alignment: Alignment.centerLeft, child: _VersionText()),
-                      ),
-                    ]),
-                  ),
-                  Expanded(child: ColoredBox(color: Fl.bg1, child: CalendarPage(controller: cal))),
-                  Container(
-                    width: 340,
-                    decoration: BoxDecoration(
-                        color: Fl.bg1, border: Border(left: BorderSide(color: Fl.stroke2))),
-                    child: TodoPanel(),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => setPageColor(Fl.topBar));
+    final due = store.tasks.where((t) => !t.done && TodoList.myDay.matches(t, today)).length;
 
     return Scaffold(
-      backgroundColor: Fl.wall,
-      body: SafeArea(
-        child: Column(children: [
-          // 新しいバージョンのお知らせ・初めての人への案内（見出しの上）
+      backgroundColor: Fl.topBar,
+      body: Km2Shell(
+        colors: Fl.km2,
+        title: 'スケジュール確認',
+        // To Do の数は、今日が期限のものと過ぎたもの
+        tabs: [const Km2TabItem('予定'), Km2TabItem('To Do', count: due), const Km2TabItem('取り込み'), const Km2TabItem('設定')],
+        index: _tab,
+        onTab: _go,
+        onBack: _tab == _calendar ? null : () => _go(_calendar),
+        // 検索・アカウント・使い方は、広い画面だけ帯に置く（狭いと見出しを押し出す。予定の見出しの「…」にもある）
+        tools: !wide ? const [] : [
+          Km2Button('検索', onField: true, onTap: () => openSearch(context, cal)),
+          Km2Button(signedIn ? 'アカウント' : 'ログイン', onField: true, onTap: () => openAccountPage(context)),
+          Km2Button('使い方', onField: true, onTap: () => openHelp(context)),
+        ],
+        action: wide && _tab == _calendar ? '予定を追加' : null,
+        onAction: () => openEventEditor(context, date: cal.selected),
+        body: (_) => Column(children: [
+          // 新しいバージョンのお知らせ・初めての人への案内
           UpdateBanner(),
           FirstRunBanner(),
-          Expanded(child: Stack(children: [
-          Positioned.fill(child: IndexedStack(
-          index: _tab,
-          children: [
-            CalendarPage(controller: cal, compact: true),
-            // アカウント・テーマ・設定はカレンダーの見出しの「…」にまとめる（To Do の見出しは To Do の操作だけ）
-            ColoredBox(color: Fl.sidePane, child: TodoPanel()),
-          ],
-        )),
-        ])),
+          Expanded(
+            child: IndexedStack(index: _tab, sizing: StackFit.expand, children: [
+              wide ? _threeColumns(cal) : CalendarPage(controller: cal, compact: true),
+              ColoredBox(color: Fl.wall, child: TodoPanel(page: true)),
+              _Page(title: '取り込み', child: ImportPage(key: ValueKey(_importRun), onCompared: _imported)),
+              _Page(title: '設定', child: SettingsPage()),
+            ]),
+          ),
         ]),
-      ),
-      // KM1 では FAB（浮いた丸いボタン）を使わない。予定の追加はカレンダーの見出し行の右、
-      // タスクの追加は To Do の入力欄（「詳しく入力」）から
-      bottomNavigationBar: FlBottomNav(
-        items: _navItems,
-        index: _tab,
-        onChanged: (i) {
-          setState(() => _tab = i);
-          StoreScope.read(context).setUiValue('tab', '$i');
-        },
       ),
     );
   }
+
+  /// 左の列・カレンダー・To Do をカードにせず、線で区切る
+  Widget _threeColumns(CalendarController cal) => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            width: 240,
+            decoration: BoxDecoration(color: Fl.side, border: Border(right: BorderSide(color: Fl.stroke2))),
+            child: Column(children: [
+              Expanded(child: CalendarSidebar(controller: cal)),
+              Padding(
+                padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Align(alignment: Alignment.centerLeft, child: _VersionText()),
+              ),
+            ]),
+          ),
+          Expanded(child: ColoredBox(color: Fl.wall, child: CalendarPage(controller: cal))),
+          Container(
+            width: 320,
+            decoration: BoxDecoration(color: Fl.sidePane, border: Border(left: BorderSide(color: Fl.stroke2))),
+            child: TodoPanel(),
+          ),
+        ],
+      );
 }
 
-/// 上部バーの検索欄（押すと検索画面を開く）
-class _TopSearchBox extends StatelessWidget {
-  const _TopSearchBox({required this.onTap});
-
-  final VoidCallback onTap;
+/// メニューから開く画面の枠。題名の下に、読みやすい幅の中身を左寄せで置く
+class _Page extends StatelessWidget {
+  const _Page({required this.title, required this.child});
+  final String title;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(Fl.r4),
-      child: Container(
-        width: 280,
-        height: 32,
-        padding: EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: Fl.isDark ? 0.08 : 0.92),
-          borderRadius: BorderRadius.circular(Fl.r4),
-        ),
-        child: Row(children: [
-          FlIcon(FluentIcons.search_24_regular,
-              size: 16, color: Fl.isDark ? Fl.fg2 : Fl.brand),
-          SizedBox(width: 8),
-          Text('検索',
-              style: FlText.body1.copyWith(color: Fl.isDark ? Fl.fg3 : Fl.fg2)),
+  Widget build(BuildContext context) => ColoredBox(
+        color: Fl.bg1,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Km2PageBar(title),
+          Expanded(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(constraints: BoxConstraints(maxWidth: 720), child: child),
+            ),
+          ),
         ]),
-      ),
-    );
-  }
+      );
 }
 
 /// ホーム画面から開いたとき、時計の帯（上）とホームバー（下）の分を、画面全体の「安全な余白」に足す。
 /// SafeArea を使う所すべて（下のタブ・画面の下のボタン・見出し）が帯やホームバーに重ならなくなる。
-/// 時計の帯の後ろは上部バーの色（ライトは紺・ダークは黒）で塗る（ホーム画面アプリの時計の文字は白のため）
+/// 時計の帯の後ろは帯の色で塗る（ホーム画面アプリの時計の文字は白のため）
 class _BottomInset extends StatelessWidget {
   const _BottomInset({required this.child});
   final Widget child;

@@ -7,136 +7,102 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import '../models.dart';
 import '../store.dart';
 import 'fluent.dart';
+import 'layout.dart';
 
-/// 左端に太いアクセントバーがある塗り（Outlook の予定ブロック）。
-/// [showAs] によってバーの描き方を変える:
-/// 予定あり=塗り / 仮の予定=斜線 / 空き時間=白抜き / 他の場所で仕事中=点線 / 外出中=紫
+/// 予定の箱。カレンダーの色の薄い面に、同じ色相の枠を付ける（左の色帯は使わない）。
+/// [showAs] は面と枠の描き方で分ける:
+/// 予定あり=薄い面 / 仮の予定=斜線 / 空き時間=白抜き / 他の場所で仕事中=破線の枠 / 外出中=太い枠
 class FlAccentBox extends StatelessWidget {
   const FlAccentBox({
     super.key,
     required this.accent,
     required this.child,
-    this.bar = 4,
     this.padding = const EdgeInsets.fromLTRB(5, 2, 4, 2),
     this.showAs = ShowAs.busy,
     this.radius,
+    this.past = false,
   });
 
-  /// 角の丸み（日をまたぐ予定の続きでは、つながる側を角ばらせる）。省略時は4px
+  /// 角の丸み（日をまたぐ予定の続きでは、つながる側を角ばらせる）
   final BorderRadius? radius;
 
   final Color accent;
   final Widget child;
-  final double bar;
   final EdgeInsets padding;
   final ShowAs showAs;
 
-  /// 外出中のバーの色（Outlook と同じく紫）
-  static const awayColor = Color(0xFF8764B8);
+  /// もう終わった予定。色を外して灰色にし、これからの予定を目立たせる
+  final bool past;
 
   @override
-  Widget build(BuildContext context) {
-    final free = showAs == ShowAs.free;
-    final fill = free ? Fl.bg1 : Fl.tint(accent);
-    final r = radius ?? BorderRadius.circular(Fl.r4);
-    return ClipRRect(
-      borderRadius: r,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: fill,
-          border: free
-              ? Border.all(color: accent.withValues(alpha: 0.6))
-              : (showAs == ShowAs.tentative
-                  ? Border.all(color: accent.withValues(alpha: 0.35))
-                  : null),
-          borderRadius: r,
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _BoxPainter(
+          face: past ? Fl.bg4 : (showAs == ShowAs.free || showAs == ShowAs.tentative ? Fl.bg1 : Fl.tint(accent)),
+          hatch: showAs == ShowAs.tentative ? (past ? Fl.stroke2 : Fl.tint(accent)) : null,
+          edge: past ? (showAs == ShowAs.free ? Fl.stroke2 : null) : Fl.tone(accent).edge,
+          width: showAs == ShowAs.away ? 2 : 1,
+          dashed: showAs == ShowAs.workingElsewhere,
+          radius: radius ?? BorderRadius.circular(Fl.r2),
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: bar,
-              child: CustomPaint(
-                painter: _BarPainter(
-                  color: showAs == ShowAs.away ? awayColor : accent,
-                  showAs: showAs,
-                  background: fill,
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                  padding.left + bar, padding.top, padding.right, padding.bottom),
-              child: child,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+        child: ClipRect(child: Padding(padding: padding, child: child)),
+      );
 }
 
-class _BarPainter extends CustomPainter {
-  _BarPainter(
-      {required this.color, required this.showAs, required this.background});
-
-  final Color color;
-  final ShowAs showAs;
-  final Color background;
+class _BoxPainter extends CustomPainter {
+  const _BoxPainter({required this.face, this.hatch, this.edge, required this.width, required this.dashed, required this.radius});
+  final Color face;
+  final Color? hatch, edge;
+  final double width;
+  final bool dashed;
+  final BorderRadius radius;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final p = Paint()..color = color;
-    switch (showAs) {
-      case ShowAs.busy:
-      case ShowAs.away:
-        canvas.drawRect(rect, p);
-      case ShowAs.free:
-        // 白抜き（枠だけ）
-        canvas.drawRect(rect, Paint()..color = background);
-        canvas.drawRect(
-            rect.deflate(0.5),
-            Paint()
-              ..color = color
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1);
-      case ShowAs.tentative:
-        // 斜線
-        canvas.drawRect(rect, Paint()..color = background);
-        canvas.save();
-        canvas.clipRect(rect);
-        final line = Paint()
-          ..color = color
-          ..strokeWidth = 2;
-        for (var y = -size.width; y < size.height + size.width; y += 5) {
-          canvas.drawLine(Offset(0, y + size.width), Offset(size.width, y), line);
-        }
-        canvas.restore();
-      case ShowAs.workingElsewhere:
-        // 点線
-        canvas.drawRect(rect, Paint()..color = background);
-        for (var y = 0.0; y < size.height; y += 6) {
-          canvas.drawRect(
-              Rect.fromLTWH(0, y, size.width, math.min(3, size.height - y)), p);
-        }
+    final box = radius.toRRect(Offset.zero & size), rect = Offset.zero & size;
+    canvas.drawRRect(box, Paint()..color = face);
+    if (hatch != null) {
+      canvas.save();
+      canvas.clipRRect(box);
+      final line = Paint()
+        ..color = hatch!
+        ..strokeWidth = 3;
+      for (var x = -size.height; x < size.width; x += 8) {
+        canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), line);
+      }
+      canvas.restore();
+    }
+    if (edge == null) return;
+    final pen = Paint()
+      ..color = edge!
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = width;
+    if (!dashed) {
+      canvas.drawRRect(box.deflate(width / 2), pen);
+      return;
+    }
+    final r = rect.deflate(.5);
+    for (var x = r.left; x < r.right; x += 7) {
+      canvas.drawLine(Offset(x, r.top), Offset(math.min(x + 4, r.right), r.top), pen);
+      canvas.drawLine(Offset(x, r.bottom), Offset(math.min(x + 4, r.right), r.bottom), pen);
+    }
+    for (var y = r.top; y < r.bottom; y += 7) {
+      canvas.drawLine(Offset(r.left, y), Offset(r.left, math.min(y + 4, r.bottom)), pen);
+      canvas.drawLine(Offset(r.right, y), Offset(r.right, math.min(y + 4, r.bottom)), pen);
     }
   }
 
   @override
-  bool shouldRepaint(_BarPainter old) =>
-      old.color != color || old.showAs != showAs || old.background != background;
+  bool shouldRepaint(_BoxPainter old) =>
+      old.face != face || old.hatch != hatch || old.edge != edge || old.width != width || old.dashed != dashed || old.radius != radius;
 }
 
-/// 小さな丸（カレンダーの色）。[filled] が false なら輪だけ
+/// カレンダーの色の見本（四角）。[filled] が false なら枠だけ。[check] は表示・非表示の切り替えのときの印
 class FlColorDot extends StatelessWidget {
-  const FlColorDot({super.key, required this.color, this.size = 12, this.filled = true});
+  const FlColorDot({super.key, required this.color, this.size = 12, this.filled = true, this.check = false});
 
   final Color color;
   final double size;
-  final bool filled;
+  final bool filled, check;
 
   @override
   Widget build(BuildContext context) {
@@ -144,10 +110,11 @@ class FlColorDot extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: filled ? color : Colors.transparent,
-        border: Border.all(color: color, width: 1.5),
+        borderRadius: BorderRadius.circular(Fl.r2),
+        color: filled ? Fl.tone(color).solid : Colors.transparent,
+        border: Border.all(color: Fl.tone(color).solid),
       ),
+      child: check && filled ? FlIcon(FluentIcons.checkmark_12_filled, size: size * .75, color: Fl.isDark ? Fl.bg1 : Colors.white) : null,
     );
   }
 }
@@ -167,7 +134,6 @@ class FlShowAsSwatch extends StatelessWidget {
       child: FlAccentBox(
         accent: color,
         showAs: showAs,
-        bar: 5,
         padding: EdgeInsets.zero,
         child: SizedBox.expand(),
       ),
@@ -247,16 +213,34 @@ class FlDropdown<T> extends StatelessWidget {
   }
 }
 
-/// Fluent のダイアログ（角丸8・大きな影・40%の暗幕）
+/// 重ねて出す画面。影は使わず、後ろを暗くして灰色の枠で区切る。
+/// [side] は項目の多い入力。広い画面では右の端に開き、予定表を見ながら入れられるようにする
 Future<T?> showFlDialog<T>(
   BuildContext context, {
   required Widget child,
   double maxWidth = 520,
   double? maxHeight,
+  bool side = false,
 }) {
+  if (side && isWide(context)) {
+    final top = MediaQuery.paddingOf(context).top + _bandHeight(context);
+    return showDialog<T>(
+      context: context,
+      barrierColor: Colors.transparent,
+      builder: (_) => Dialog(
+        alignment: Alignment.centerRight,
+        insetPadding: EdgeInsets.only(top: top),
+        backgroundColor: Fl.bg1,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: LinearBorder.start(side: BorderSide(color: Fl.strokeAccessible)),
+        child: SizedBox(width: kSideWidth, height: double.infinity, child: Padding(padding: EdgeInsets.only(left: 1), child: child)),
+      ),
+    );
+  }
   return showDialog<T>(
     context: context,
-    barrierColor: Color(0x66000000),
+    barrierColor: Color(0x99000000),
     builder: (_) => Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -272,7 +256,7 @@ Future<T?> showFlDialog<T>(
           decoration: BoxDecoration(
             color: Fl.bg1,
             borderRadius: BorderRadius.circular(Fl.r8),
-            boxShadow: Fl.shadow64,
+            border: Border.all(color: Fl.strokeAccessible),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(Fl.r8),
@@ -282,6 +266,12 @@ Future<T?> showFlDialog<T>(
       ),
     ),
   );
+}
+
+/// 帯（Km2TopTabs）の高さ
+double _bandHeight(BuildContext context) {
+  final s = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 2.0);
+  return math.max(Fl.touch ? 44.0 : 38.0, 20 * s + 14) + 12;
 }
 
 /// 確認ダイアログ。ボタンの並びは [FlActions]（PC は主ボタンが右）。
@@ -338,10 +328,10 @@ Color? weekendFg(DateTime d) {
   if (!weekendColorsOn) return null;
   // グレーのテーマでは、濃い左の列（Fl.side）の上でも 4.5:1 以上になるよう赤・青を濃くする
   if (d.weekday == DateTime.sunday) {
-    return Fl.isDark ? Color(0xFFE37D80) : Fl.isGray ? Color(0xFF8F0B17) : Color(0xFFB10E1C);
+    return Fl.isDark ? Color(0xFFE39A9A) : Fl.isGray ? Color(0xFF7E0E17) : Color(0xFFA3202A);
   }
   if (d.weekday == DateTime.saturday) {
-    return Fl.isDark ? Color(0xFF479EF5) : Fl.isGray ? Color(0xFF083E73) : Color(0xFF0F6CBD);
+    return Fl.isDark ? Color(0xFF95C1DC) : Fl.isGray ? Color(0xFF1F4257) : Color(0xFF2F586F);
   }
   return null;
 }

@@ -5,22 +5,18 @@ import '../genre.dart';
 import '../models.dart';
 import '../store.dart';
 import 'controller.dart';
-import 'edit_pages.dart';
 import 'fluent.dart';
 import 'finder_pages.dart';
 import 'fluent_extras.dart';
 import 'mini_month.dart';
-import 'settings_page.dart';
 import 'sticky_layer.dart';
 
-/// 広い画面の左サイドバー（新しい予定・ミニカレンダー・マイカレンダー）。
-/// Outlook と同じく、パネルではなくキャンバス上にそのまま置く。
+/// 広い画面の左の列（小さなカレンダー・マイカレンダー・付箋と空き時間）。
+/// 予定の追加・取り込み・設定は、帯のメニューにある
 class CalendarSidebar extends StatelessWidget {
-  const CalendarSidebar(
-      {super.key, required this.controller, required this.onImport});
+  const CalendarSidebar({super.key, required this.controller});
 
   final CalendarController controller;
-  final VoidCallback onImport;
 
   @override
   Widget build(BuildContext context) {
@@ -30,25 +26,10 @@ class CalendarSidebar extends StatelessWidget {
         return ListView(
           padding: EdgeInsets.symmetric(vertical: 8),
           children: [
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: FilledButton.icon(
-                onPressed: () =>
-                    openEventEditor(context, date: controller.selected),
-                icon: FlIcon(FluentIcons.calendar_add_24_regular, size: 18),
-                label: Text('新しい予定'),
-              ),
-            ),
-            SizedBox(height: 12),
             ..._groups([
               [MiniMonth(controller: controller)],
               [CalendarList(controller: controller)],
               [
-                _SideAction(
-                  icon: FluentIcons.clipboard_paste_24_regular,
-                  label: 'メールなどから取り込む',
-                  onTap: onImport,
-                ),
                 _SideAction(
                   icon: FluentIcons.note_24_regular,
                   label: '付箋を貼る（予定のメモ）',
@@ -58,11 +39,6 @@ class CalendarSidebar extends StatelessWidget {
                   icon: FluentIcons.calendar_search_20_regular,
                   label: '空き時間の候補をコピー',
                   onTap: () => openFreeTime(context),
-                ),
-                _SideAction(
-                  icon: FluentIcons.settings_24_regular,
-                  label: '設定',
-                  onTap: () => openSettings(context),
                 ),
               ],
             ]),
@@ -89,7 +65,7 @@ List<Widget> _groups(List<List<Widget>> groups) {
   return out;
 }
 
-/// 「マイカレンダー」の一覧。丸をタップで表示／非表示、… から編集・削除
+/// 「マイカレンダー」の一覧。行を押すと表示／非表示、… から編集・削除
 class CalendarList extends StatelessWidget {
   const CalendarList({super.key, required this.controller});
 
@@ -125,7 +101,7 @@ class CalendarList extends StatelessWidget {
             ),
           _CalendarRowBase(
             dot: FlColorDot(
-                color: Fl.fg3, filled: controller.showTasks, size: 14),
+                color: Fl.fg3, filled: controller.showTasks, size: 16, check: true),
             label: 'タスクの期限',
             onTap: () => controller.setShowTasks(!controller.showTasks),
           ),
@@ -141,7 +117,8 @@ class CalendarList extends StatelessWidget {
                   dot: FlColorDot(
                       color: c.color,
                       filled: !controller.hidden.contains(c.id),
-                      size: 14),
+                      size: 16,
+                      check: true),
                   label: c.name,
                   trailing: Padding(
                     padding: EdgeInsets.only(right: 8),
@@ -202,7 +179,7 @@ class _CalendarRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _CalendarRowBase(
-      dot: FlColorDot(color: cal.color, filled: visible, size: 14),
+      dot: FlColorDot(color: cal.color, filled: visible, size: 16, check: true),
       label: cal.name,
       onTap: onToggle,
       trailing: PopupMenuButton<String>(

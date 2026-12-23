@@ -347,17 +347,9 @@ class _ImportPageState extends State<ImportPage> {
           spacing: 8,
           runSpacing: 8,
           children: [
-            FilledButton.icon(
-              onPressed: _parse,
-              icon: FlIcon(FluentIcons.sparkle_24_regular, size: 18),
-              label: Text('解析する'),
-            ),
+            FilledButton(onPressed: _parse, child: Text('解析する')),
             // 登録せずに、メモのままカレンダーの上に貼っておく（日時があれば自分の予定と比べて出す）
-            OutlinedButton.icon(
-              onPressed: _stick,
-              icon: FlIcon(FluentIcons.note_24_regular, size: 18),
-              label: Text('付箋として貼る'),
-            ),
+            OutlinedButton(onPressed: _stick, child: Text('付箋として貼る')),
           ],
         ),
         if (_parsed) ...[
