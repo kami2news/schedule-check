@@ -357,6 +357,20 @@ void main() {
     expect(find.descendant(of: find.byType(FlAccentBox), matching: find.text('14:00')), findsOneWidget);
   });
 
+  testWidgets('広い画面のいちばん狭い幅でも、1 週間が横に動かさずに収まる', (tester) async {
+    final store = await _storeWithSamples();
+    await pumpWide(tester, store);
+    tester.view.physicalSize = const Size(1100, 800);
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(TimeGrid),
+            matching: find.byWidgetPredicate((w) =>
+                w is SingleChildScrollView && w.scrollDirection == Axis.horizontal)),
+        findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('広い画面: 予定の入力は右の端に開き、予定表が見えたまま', (tester) async {
     final store = await _storeWithSamples();
     await pumpWide(tester, store);

@@ -30,6 +30,9 @@ const double _gutter = 48;
 /// 週表示で1日の列に最低限必要な幅（これより狭い画面では横スクロール）
 const double _minDayWidth = 92;
 
+/// 広い画面（3 列の表示）での最小幅。いちばん狭い 1100px でも 1 週間が収まる
+const double _minDayWidthWide = 70;
+
 class _Placed {
   _Placed(this.event, this.slice, this.col);
 
@@ -1260,7 +1263,12 @@ class _TimeGridState extends State<TimeGrid>
 
     return LayoutBuilder(builder: (context, cs) {
       final perDay = (cs.maxWidth - _gutter) / days.length;
-      if (days.length == 1 || perDay >= _minDayWidth) {
+      // 広い画面では 1 週間を必ず収める（横に動かすと、時刻の目盛りと端の曜日が隠れるため）。
+      // 列が細くなったら、予定の時刻は始まりだけになる。文字を大きくしているときは今まで通り横に動かす
+      final minDay = isWide(context) && MediaQuery.textScalerOf(context).scale(12) <= 15
+          ? _minDayWidthWide
+          : _minDayWidth;
+      if (days.length == 1 || perDay >= minDay) {
         // 横: スライドは1ページずつ切り替え、トラックパッドの横スクロールは連続して流れる
         return Listener(
           onPointerSignal: _onSignal,
