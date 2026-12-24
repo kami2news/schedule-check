@@ -12,10 +12,10 @@ import 'fluent_extras.dart';
 import 'layout.dart';
 import 'widgets.dart';
 
-/// 広い画面ではダイアログ、狭い画面では全画面で開く
+/// 広い画面では右の端、中くらいの画面ではダイアログ、狭い画面では全画面で開く
 Future<void> _openEditor(BuildContext context, Widget page) {
   if (useDialog(context)) {
-    return showFlDialog<void>(context, child: page, maxHeight: 680);
+    return showFlDialog<void>(context, child: page, maxHeight: 680, side: true);
   }
   return Navigator.of(context)
       .push(MaterialPageRoute<void>(builder: (_) => page));

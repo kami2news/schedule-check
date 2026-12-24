@@ -11,3 +11,9 @@ bool isWide(BuildContext context) =>
 
 bool useDialog(BuildContext context) =>
     MediaQuery.sizeOf(context).width >= kDialogBreakpoint;
+
+/// 広い画面の上部バーの高さ
+const double kTopBarHeight = 48;
+
+/// 広い画面で、右の端に開く入力の画面の幅（To Do の列の上に重なる）
+const double kSideWidth = 400;

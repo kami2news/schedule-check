@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
 import 'package:km1/km1.dart';
+import 'layout.dart' show kTopBarHeight;
 
 export 'package:km1/km1.dart';
 
@@ -120,6 +121,7 @@ class FlPalette {
   static final light = FlPalette.fromKm1(Km1Colors.light, Brightness.light);
 
   /// ライトの「やわらかめ」: 白い面を薄い灰色に寄せて、まぶしさを抑える（目が疲れにくい）。
+  /// 予定表（#F3F3F3）をこれより明るくしない。目立たせるのは、左の列と To Do を沈める（#E8E8E8）ことで行う。
   /// いちばん薄い文字（ink-tertiary #616161）でも、いちばん濃い面（#E3E3E3）の上で 4.5:1 以上を保つ範囲
   static final soft = FlPalette.fromKm1(
       Km1Colors.light.copyWith(
@@ -204,6 +206,10 @@ class Fl {
   static Color get wall => _p.wall;
   static Color get side => _p.side;
   static Color get sidePane => _p.sidePane;
+
+  /// 広い画面の To Do の列。左の列と同じ面に沈めて、予定表を主役にする。
+  /// グレーは左の列がとても濃いので、To Do は明るい面のまま
+  static Color get todoPane => isGray ? bg1 : side;
   static Color get bg2 => _p.bg2;
   static Color get bg3 => _p.bg3;
   static Color get bg4 => _p.bg4;
@@ -276,6 +282,9 @@ class Fl {
             blurRadius: 64,
             offset: Offset(0, 32)),
       ];
+
+  /// 終わった予定の色。色合いは残して淡くする（ダークでは地に溶けやすいので控えめに）
+  static Color faded(Color c) => Color.lerp(c, bg1, isDark ? 0.3 : 0.5)!;
 
   /// 色の薄い塗り（イベントの背景など）。ダークでは少し濃くする
   /// 分類色の淡い塗り（予定の帯など）。グレーは地（wall）が灰色なので、
@@ -610,7 +619,7 @@ class FlTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 48,
+      height: kTopBarHeight,
       color: Fl.topBar,
       padding: EdgeInsets.symmetric(horizontal: 16),
       child: Row(

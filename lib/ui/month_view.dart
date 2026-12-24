@@ -240,7 +240,7 @@ class _MonthViewState extends State<MonthView> {
     final isSel = day == sel;
     final events = c.eventsOn(store, day);
     final tasks = c.tasksOn(store, day);
-    final total = events.length + tasks.length;
+    final total = events.length + tasks.length, now = DateTime.now();
 
     return InkWell(
       onTap: () {
@@ -276,7 +276,7 @@ class _MonthViewState extends State<MonthView> {
             var n = 0;
             for (final e in events) {
               if (n++ >= shown) break;
-              chips.add(_eventChip(e, store.colorOf(e), !inMonth));
+              chips.add(_eventChip(e, store.colorOf(e), !inMonth, eventEnded(e, day, now)));
             }
             for (final t in tasks) {
               if (n++ >= shown) break;
@@ -294,17 +294,21 @@ class _MonthViewState extends State<MonthView> {
                   Row(children: [
                   // 細いマス（「11月1日」が入らない幅）でもはみ出さないよう、幅はマスに合わせる
                   Flexible(
+                    // 今日の丸が、マスの幅いっぱいに伸びないようにする
+                    child: Center(
+                    heightFactor: 1,
                     child: Container(
                     constraints: BoxConstraints(minWidth: 22),
                     height: 22,
                     padding: EdgeInsets.symmetric(
                         horizontal: label.length > 2 ? 6 : 0),
-                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: isToday ? Fl.brand : null,
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: Text(
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text(
                       label,
                       style: FlText.caption1Strong.copyWith(
                         color: isToday
@@ -314,8 +318,8 @@ class _MonthViewState extends State<MonthView> {
                       maxLines: 1,
                       softWrap: false,
                       overflow: TextOverflow.clip,
-                    ),
-                  ),
+                    )),
+                  )),
                   ),
                   if (inlineMore)
                     Flexible(
@@ -345,7 +349,8 @@ class _MonthViewState extends State<MonthView> {
     );
   }
 
-  Widget _eventChip(Event e, Color color, bool faded) {
+  /// [past] は終わった予定（時間の表と同じく、色合いを残して淡くする）
+  Widget _eventChip(Event e, Color color, bool faded, bool past) {
     return Opacity(
       opacity: faded ? 0.55 : 1,
       child: Padding(
@@ -354,7 +359,7 @@ class _MonthViewState extends State<MonthView> {
           height: 16,
           width: double.infinity,
           child: FlAccentBox(
-            accent: color,
+            accent: past ? Fl.faded(color) : color,
             showAs: e.showAs,
             bar: 3,
             padding: EdgeInsets.fromLTRB(3, 0, 2, 0),
@@ -364,7 +369,7 @@ class _MonthViewState extends State<MonthView> {
                 e.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: FlText.caption2,
+                style: FlText.caption2.copyWith(color: past ? Fl.fg3 : null),
               ),
             ),
           ),

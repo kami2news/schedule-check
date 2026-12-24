@@ -552,8 +552,8 @@ class _TimeGridState extends State<TimeGrid>
                         right: 0,
                         child: Container(height: 1, color: Fl.stroke2),
                       ),
-                    // 30分の補助線（より淡く）
-                    for (var h = 0; h < 24; h++)
+                    // 30分の補助線（より淡く）。広げて見ているときだけ。ふだんは線を減らして予定を立てる
+                    if (_hourH >= 84) for (var h = 0; h < 24; h++)
                       Positioned(
                         top: h * _hourH + _hourH / 2,
                         left: 0,
@@ -731,10 +731,15 @@ class _TimeGridState extends State<TimeGrid>
   }
 
   Widget _block(BuildContext context, Event e, DateTime day, double h, double w,
-      {BorderRadius? radius, bool continued = false}) {
+      {BorderRadius? radius, bool continued = false, double? clear}) {
     // 細い列では1文字ずつ折り返さないよう、タイトル1行だけを省略表示にする
     final narrow = w < 40;
-    final lines = narrow ? 1 : math.max(1, ((h - 4) / 16).floor());
+    // 締め切りの札が重なるときは、札より上に入る行数だけにする（文字が札の下に隠れない）
+    final lines = narrow ? 1 : math.max(1, ((math.min(h, clear ?? h) - 4) / 16).floor());
+    // 終わった予定は、色合いを残したまま淡くする
+    final past = eventEnded(e, day, DateTime.now());
+    final base = StoreScope.read(context).colorOf(e), accent = past ? Fl.faded(base) : base;
+    final sub = _subLines(context, e, w - 14, lines);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -742,7 +747,7 @@ class _TimeGridState extends State<TimeGrid>
           if (!_pinchUsed) openEventPeek(context, e, day);
         },
       child: FlAccentBox(
-        accent: StoreScope.read(context).colorOf(e),
+        accent: accent,
         showAs: e.showAs,
         radius: radius,
         child: continued
@@ -767,29 +772,51 @@ class _TimeGridState extends State<TimeGrid>
                       padding: EdgeInsets.only(right: 3),
                       child: FlIcon(linkIcon(e.url, small: true),
                           size: 12,
-                          color: StoreScope.read(context).colorOf(e)),
+                          color: accent),
                     ),
                   ),
                 TextSpan(text: e.title),
               ]),
-              maxLines: lines > 1 ? lines - 1 : 1,
+              maxLines: math.max(1, lines - sub.length),
               softWrap: !narrow,
               overflow: TextOverflow.ellipsis,
-              style: FlText.caption1Strong,
+              style: FlText.caption1Strong.copyWith(color: past ? Fl.fg3 : null),
             ),
-            // 時刻・場所は折り返さず1行で省略する
-            if (lines > 1)
+            for (final line in sub)
               Text(
-                '${e.timeLabel}${e.place.isEmpty ? '' : '  ${e.place}'}',
+                line,
                 maxLines: 1,
                 softWrap: false,
                 overflow: TextOverflow.ellipsis,
-                style: FlText.caption1.copyWith(color: Fl.fg2),
+                style: FlText.caption1.copyWith(color: past ? Fl.fg3 : Fl.fg2),
               ),
           ],
         ),
       ),
     ));
+  }
+
+  double _textW(BuildContext context, String s, TextStyle style) {
+    final p = TextPainter(
+        text: TextSpan(text: s, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context))
+      ..layout();
+    final w = p.width;
+    p.dispose();
+    return w;
+  }
+
+  /// 題名の下に出す行。時刻と場所は、入るなら 1 行、入らなければ分けて、時刻が途中で切れないようにする。
+  /// [w] は文字の入る幅、[lines] は箱に入る行数（題名を含む）
+  List<String> _subLines(BuildContext context, Event e, double w, int lines) {
+    if (lines <= 1) return const [];
+    bool fits(String s, [TextStyle? style]) => _textW(context, s, style ?? FlText.caption1) <= w;
+    if (e.place.isNotEmpty && fits('${e.timeLabel}  ${e.place}')) return ['${e.timeLabel}  ${e.place}'];
+    // 予定が重なって細いときは、始まりの時刻だけ
+    final time = fits(e.timeLabel) || e.startMin == null ? e.timeLabel : fmtMin(e.startMin!);
+    final title = fits(e.title, FlText.caption1Strong) ? 1 : 2;
+    return [time, if (e.place.isNotEmpty && lines - title >= 2) e.place];
   }
 
   /// 札（高さ約17px）が重ならないよう、前の札にかかる分だけ下にずらす。(タスク, 札をずらす量)
@@ -863,7 +890,8 @@ class _TimeGridState extends State<TimeGrid>
     final nowMin = now.hour * 60 + now.minute;
     return Stack(
       children: [
-        if (isToday)
+        // 今日の列の色は、ほかの日と並んでいるときだけ（1 日だけのときは全面が色づくだけなので付けない）
+        if (isToday && _n > 1)
           Positioned.fill(
             child: ColoredBox(color: Fl.brandTint.withValues(alpha: 0.5)),
           ),
@@ -949,6 +977,10 @@ class _TimeGridState extends State<TimeGrid>
               ),
               // 前の日から続く部分。前後の日を縦に続けて並べるときは、題名を繰り返さない
               continued: !p.slice.isStart && widget.continuous,
+              clear: [
+                for (final (t, shift) in _layoutMarks(marks))
+                  if (t.dueMin! >= p.start && t.dueMin! < p.end) (t.dueMin! - p.start) / 60 * _hourH + shift
+              ].fold<double?>(null, (a, b) => a == null || b < a ? b : a),
             ),
           ),
         // 締め切りの印は予定の上に重ねる

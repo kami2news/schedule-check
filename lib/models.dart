@@ -143,6 +143,14 @@ String fmtDuration(int minutes) {
 
 /// 終了時刻 [end] を選んだときの所要時間（開始 [start] から）。
 /// [endOffset] は終了日が何日後か。同じ日で開始以前の時刻は、翌日に終わる（夜勤など）とみなす
+/// [day] に始まる予定 [e] が、[now] までに終わっているか（終日の予定は、その日が過ぎたら）
+bool eventEnded(Event e, DateTime day, DateTime now) {
+  final start = e.startMin;
+  if (e.allDay || start == null) return DateTime(day.year, day.month, day.day + 1).isBefore(now);
+  final len = e.endMin == null ? 0 : durationTo(start, e.endMin!, endOffset: e.endOffset);
+  return DateTime(day.year, day.month, day.day, 0, start + len).isBefore(now);
+}
+
 int durationTo(int start, int end, {int endOffset = 0}) {
   final days = endOffset > 0 ? endOffset : (end <= start ? 1 : 0);
   return end + days * 24 * 60 - start;

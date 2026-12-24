@@ -1,4 +1,6 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:schedule_check/main.dart';
@@ -319,6 +321,55 @@ void main() {
     // 終日欄のチップと、時間の欄の札の両方に時刻つきで出る
     expect(find.text('15:00 書類を出す').evaluate().length, 2);
     expect(find.text('15:05 申込みをする').evaluate().length, 2);
+  });
+
+  test('終わった予定かどうか（日をまたぐ予定・終日の予定も）', () {
+    final d = DateTime(2026, 12, 24);
+    Event ev({int? a, int? b, int off = 0}) =>
+        Event(id: 'x', title: 'x', calendarId: 'other', date: d, startMin: a, endMin: b, endOffset: off);
+    expect(eventEnded(ev(a: 540, b: 640), d, DateTime(2026, 12, 24, 10, 39)), isFalse);
+    expect(eventEnded(ev(a: 540, b: 640), d, DateTime(2026, 12, 24, 10, 41)), isTrue);
+    expect(eventEnded(ev(a: 1320, b: 60, off: 1), d, DateTime(2026, 12, 25, 0, 30)), isFalse);
+    expect(eventEnded(ev(a: 1320, b: 60, off: 1), d, DateTime(2026, 12, 25, 1, 1)), isTrue);
+    expect(eventEnded(ev(), d, DateTime(2026, 12, 24, 23, 59)), isFalse);
+    expect(eventEnded(ev(), d, DateTime(2026, 12, 25, 0, 1)), isTrue);
+  });
+
+  testWidgets('週の表: 時刻は途中で切れず、場所は入らなければ次の行に出る', (tester) async {
+    final store = await _storeWithSamples();
+    final today = dateOnly(DateTime.now());
+    store.upsertEvent(Event(
+        id: 'place', title: '統計学', calendarId: store.calendars.first.id, date: today,
+        startMin: 14 * 60, endMin: 15 * 60 + 40, place: '理学部本館 W2-101'));
+    await pumpWide(tester, store);
+    // テスト用の書体は 1 文字の幅が広いので、画面を広げて確かめる
+    tester.view.physicalSize = const Size(2400, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('14:00〜15:40'), findsOneWidget);
+    expect(find.text('理学部本館 W2-101'), findsOneWidget);
+    final box = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text('14:00〜15:40'), matching: find.byType(RichText)));
+    expect(box.didExceedMaxLines, isFalse);
+    // 細い列では、途中で切らずに始まりの時刻だけにする
+    tester.view.physicalSize = const Size(1200, 900);
+    await tester.pumpAndSettle();
+    expect(find.text('14:00〜15:40'), findsNothing);
+    expect(find.descendant(of: find.byType(FlAccentBox), matching: find.text('14:00')), findsOneWidget);
+  });
+
+  testWidgets('広い画面: 予定の入力は右の端に開き、予定表が見えたまま', (tester) async {
+    final store = await _storeWithSamples();
+    await pumpWide(tester, store);
+    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    await tester.tap(find.text('新しい予定'));
+    await tester.pumpAndSettle();
+    final r = tester.getRect(find.byType(EventEditPage));
+    expect(r.right, moreOrLessEquals(width, epsilon: 1));
+    expect(r.width, lessThanOrEqualTo(400));
+    expect(tester.getRect(find.byType(TimeGrid)).left, lessThan(r.left - 400));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(EventEditPage), findsNothing);
   });
 
   testWidgets('狭い画面: 日ビューとタブ切り替え', (tester) async {

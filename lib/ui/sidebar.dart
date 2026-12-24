@@ -35,7 +35,8 @@ class CalendarSidebar extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: () =>
                     openEventEditor(context, date: controller.selected),
-                icon: FlIcon(FluentIcons.calendar_add_24_regular, size: 18),
+                // 紺の塗りの上なので白で描く（淡い面は付けない）
+                icon: FlIcon(FluentIcons.calendar_add_24_regular, size: 18, color: Colors.white),
                 label: Text('新しい予定'),
               ),
             ),

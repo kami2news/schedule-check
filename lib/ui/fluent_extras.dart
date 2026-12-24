@@ -7,6 +7,7 @@ import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import '../models.dart';
 import '../store.dart';
 import 'fluent.dart';
+import 'layout.dart';
 
 /// 左端に太いアクセントバーがある塗り（Outlook の予定ブロック）。
 /// [showAs] によってバーの描き方を変える:
@@ -16,7 +17,7 @@ class FlAccentBox extends StatelessWidget {
     super.key,
     required this.accent,
     required this.child,
-    this.bar = 4,
+    this.bar = 3,
     this.padding = const EdgeInsets.fromLTRB(5, 2, 4, 2),
     this.showAs = ShowAs.busy,
     this.radius,
@@ -53,7 +54,8 @@ class FlAccentBox extends StatelessWidget {
         ),
         child: Stack(
           children: [
-            Positioned(
+            // 空き時間は、枠だけで見せる（帯を重ねると左だけ二重線になる）
+            if (!free) Positioned(
               left: 0,
               top: 0,
               bottom: 0,
@@ -95,14 +97,7 @@ class _BarPainter extends CustomPainter {
       case ShowAs.away:
         canvas.drawRect(rect, p);
       case ShowAs.free:
-        // 白抜き（枠だけ）
-        canvas.drawRect(rect, Paint()..color = background);
-        canvas.drawRect(
-            rect.deflate(0.5),
-            Paint()
-              ..color = color
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1);
+        break; // 帯は描かない（枠だけ）
       case ShowAs.tentative:
         // 斜線
         canvas.drawRect(rect, Paint()..color = background);
@@ -248,12 +243,38 @@ class FlDropdown<T> extends StatelessWidget {
 }
 
 /// Fluent のダイアログ（角丸8・大きな影・40%の暗幕）
+/// [side] は項目の多い入力。広い画面では右の端に開き、予定表を見ながら入れられるようにする
 Future<T?> showFlDialog<T>(
   BuildContext context, {
   required Widget child,
   double maxWidth = 520,
   double? maxHeight,
+  bool side = false,
 }) {
+  if (side && isWide(context)) {
+    return showDialog<T>(
+      context: context,
+      barrierColor: Colors.transparent,
+      builder: (_) => Dialog(
+        alignment: Alignment.centerRight,
+        insetPadding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top + kTopBarHeight),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(),
+        child: Container(
+          width: kSideWidth,
+          height: double.infinity,
+          decoration: BoxDecoration(
+            color: Fl.bg1,
+            border: Border(left: BorderSide(color: Fl.stroke1)),
+            boxShadow: Fl.shadow16,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
   return showDialog<T>(
     context: context,
     barrierColor: Color(0x66000000),

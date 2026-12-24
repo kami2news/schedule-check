@@ -356,7 +356,7 @@ class _HomeShellState extends State<HomeShell> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Container(
-                    width: 264,
+                    width: 240,
                     decoration: BoxDecoration(
                         color: Fl.side, border: Border(right: BorderSide(color: Fl.stroke2))),
                     child: Column(children: [
@@ -371,9 +371,9 @@ class _HomeShellState extends State<HomeShell> {
                   ),
                   Expanded(child: ColoredBox(color: Fl.bg1, child: CalendarPage(controller: cal))),
                   Container(
-                    width: 340,
+                    width: 308,
                     decoration: BoxDecoration(
-                        color: Fl.bg1, border: Border(left: BorderSide(color: Fl.stroke2))),
+                        color: Fl.todoPane, border: Border(left: BorderSide(color: Fl.stroke2))),
                     child: TodoPanel(),
                   ),
                 ],

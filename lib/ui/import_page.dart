@@ -349,7 +349,7 @@ class _ImportPageState extends State<ImportPage> {
           children: [
             FilledButton.icon(
               onPressed: _parse,
-              icon: FlIcon(FluentIcons.sparkle_24_regular, size: 18),
+              icon: FlIcon(FluentIcons.sparkle_24_regular, size: 18, color: Colors.white),
               label: Text('解析する'),
             ),
             // 登録せずに、メモのままカレンダーの上に貼っておく（日時があれば自分の予定と比べて出す）
