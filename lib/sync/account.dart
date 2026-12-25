@@ -10,6 +10,7 @@ import '../device_security.dart';
 import '../store.dart';
 import '../ui/page_reload.dart';
 import '../firebase_options.dart';
+import 'firebase_reset.dart';
 import 'firebase_sync.dart';
 import 'push_service.dart';
 import 'sharing_service.dart';
@@ -31,6 +32,15 @@ class AccountService extends ChangeNotifier {
 
   /// Firebase は設定済みだが接続の準備に失敗した（オフライン・ブロックなど）
   bool connectFailed = false;
+
+  /// つなぎ直している途中か（ボタンの二度押しを防ぐ）
+  bool connecting = false;
+
+  /// 最後に失敗した理由（不具合の報告用に画面へ出す）
+  String? connectError;
+  Timer? _retryTimer;
+  Timer? _kickTimer;
+  int _retries = 0;
   User? user;
   SyncState syncState = SyncState.connecting;
   FirebaseSync? _sync;
@@ -44,8 +54,18 @@ class AccountService extends ChangeNotifier {
 
   bool get signedIn => user != null;
 
-  /// 起動時に呼ぶ。設定が無ければ端末内だけで動かす
-  Future<void> init() async {
+  /// 起動時に呼ぶ。設定が無ければ端末内だけで動かす。
+  /// つながらなかったときは [connectFailed] にして、間をあけて自動でつなぎ直す
+  Future<void> init() => _connect();
+
+  /// すぐにつなぎ直す（アカウント画面のボタン・アプリに戻ってきたとき）
+  Future<void> retryConnect() async {
+    if (!connectFailed) return;
+    await _connect();
+  }
+
+  Future<void> _connect() async {
+    if (available || connecting) return;
     final FirebaseOptions options;
     try {
       // flutterfire configure で作られる設定（未設定なら例外になる）
@@ -53,6 +73,9 @@ class AccountService extends ChangeNotifier {
     } catch (_) {
       return;
     }
+    _retryTimer?.cancel();
+    connecting = true;
+    if (connectFailed) notifyListeners();
     try {
       // 読み込めない環境（オフライン・拡張機能によるブロック等）で待ち続けないよう時間を区切る
       await Firebase.initializeApp(options: options)
@@ -65,15 +88,52 @@ class AccountService extends ChangeNotifier {
       if (kIsWeb && mode == DeviceMode.shared) {
         await FirebaseAuth.instance.setPersistence(Persistence.SESSION);
       }
+      final users = FirebaseAuth.instance.authStateChanges();
       available = true;
+      connectFailed = false;
+      connectError = null;
+      connecting = false;
+      notifyListeners();
+      _authSub = users.listen(_onUser);
     } catch (e) {
       debugPrint('Firebase の初期化に失敗: $e');
+      connecting = false;
       connectFailed = true;
+      connectError = '$e';
+      resetFirebaseScripts();
+      // 5 秒 → 10 秒 → 20 秒 …（最大 1 分）と間をあけてつなぎ直す
+      final wait = Duration(seconds: (5 << _retries.clamp(0, 4)).clamp(5, 60));
+      _retries++;
+      _retryTimer = Timer(wait, _connect);
       notifyListeners();
+    }
+  }
+
+  /// アプリに戻ってきたとき。
+  /// iPhone のホーム画面アプリは裏に回ると通信を切られ、戻っても切れたままのことがあるので、
+  /// 少し待っても同期済みにならなければ Firestore の通信をつなぎ直す（送信待ちの変更は残る）
+  void onResumed() {
+    if (connectFailed) {
+      unawaited(retryConnect());
       return;
     }
-    notifyListeners();
-    _authSub = FirebaseAuth.instance.authStateChanges().listen(_onUser);
+    if (!kIsWeb || !available) return;
+    _kickTimer?.cancel();
+    _kickTimer = Timer(const Duration(seconds: 4), () async {
+      if (user == null || syncState == SyncState.synced) return;
+      await reconnect();
+    });
+  }
+
+  /// Firestore の通信をいったん切ってつなぎ直す
+  Future<void> reconnect() async {
+    try {
+      final db = FirebaseFirestore.instance;
+      await db.disableNetwork().timeout(const Duration(seconds: 5));
+      await db.enableNetwork().timeout(const Duration(seconds: 5));
+    } catch (e) {
+      debugPrint('Firestore のつなぎ直しに失敗: $e');
+    }
   }
 
   Future<void> _onUser(User? u) async {
@@ -199,6 +259,8 @@ class AccountService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _retryTimer?.cancel();
+    _kickTimer?.cancel();
     _authSub?.cancel();
     _sync?.stop();
     push.dispose();

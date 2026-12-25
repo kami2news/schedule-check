@@ -6,6 +6,7 @@ import '../sync/account.dart';
 import '../sync/push_service.dart';
 import '../sync/firebase_sync.dart';
 import 'edit_pages.dart';
+import 'page_reload.dart';
 import 'fluent.dart';
 import 'fluent_extras.dart';
 
@@ -220,10 +221,32 @@ class _AccountPageState extends State<AccountPage> {
             failed
                 ? 'インターネットにつながっていないか、ブラウザの拡張機能（広告ブロックなど）や'
                     'ネットワークの制限で Firebase が読み込めませんでした。'
-                    '今はこの端末の中だけに保存しています。つながる環境でページを再読み込みしてください。'
+                    '今はこの端末の中だけに保存しています。自動でつなぎ直しますが、続くときは下のボタンを押してください。'
                 : 'しばらくするとログインできるようになります。',
             style: FlText.body1.copyWith(color: Fl.fg2),
           ),
+          if (failed) ...[
+            SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton(
+                key: ValueKey('cloud-retry'),
+                onPressed: acc.connecting ? null : acc.retryConnect,
+                child: Text(acc.connecting ? 'つないでいます…' : 'つなぎ直す'),
+              ),
+              OutlinedButton(
+                key: ValueKey('cloud-reload'),
+                onPressed: reloadPage,
+                child: Text('アプリを読み込み直す'),
+              ),
+            ]),
+            if (acc.connectError != null) ...[
+              SizedBox(height: 8),
+              Text('理由: ${acc.connectError}',
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: FlText.caption1.copyWith(color: Fl.fg3)),
+            ],
+          ],
         ],
       ),
     );

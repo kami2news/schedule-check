@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 
@@ -177,7 +178,10 @@ class _ScheduleAppState extends State<ScheduleApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // アプリに戻ってきたら、新しいバージョンが出ていないか確かめる
-    if (state == AppLifecycleState.resumed) unawaited(UpdateService.instance.check());
+    if (state == AppLifecycleState.resumed) {
+      unawaited(UpdateService.instance.check());
+      _account.onResumed();
+    }
     if (_account.mode != DeviceMode.locked) return;
     if (state == AppLifecycleState.hidden || state == AppLifecycleState.paused) {
       _hiddenAt ??= DateTime.now();
@@ -319,7 +323,7 @@ class _HomeShellState extends State<HomeShell> {
     final cal = _cal!;
     final wide = isWide(context);
     // ステータスバー（時計・電池の帯）の後ろの色を、画面のいちばん上の色にそろえる
-    final top = wide || standaloneInsets().top > 0
+    final top = wide || MediaQuery.viewPaddingOf(context).top > 0
         ? Fl.topBar
         : (_tab == 1 ? Fl.sidePane : Fl.wall);
     WidgetsBinding.instance.addPostFrameCallback((_) => setPageColor(top));
@@ -451,9 +455,58 @@ class _TopSearchBox extends StatelessWidget {
 /// ホーム画面から開いたとき、時計の帯（上）とホームバー（下）の分を、画面全体の「安全な余白」に足す。
 /// SafeArea を使う所すべて（下のタブ・画面の下のボタン・見出し）が帯やホームバーに重ならなくなる。
 /// 時計の帯の後ろは上部バーの色（ライトは紺・ダークは黒）で塗る（ホーム画面アプリの時計の文字は白のため）
-class _BottomInset extends StatelessWidget {
+class _BottomInset extends StatefulWidget {
   const _BottomInset({required this.child});
   final Widget child;
+
+  @override
+  State<_BottomInset> createState() => _BottomInsetState();
+}
+
+class _BottomInsetState extends State<_BottomInset> with WidgetsBindingObserver {
+  final _timers = <Timer>[];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    measureInsets();
+    if (kIsWeb) _measureSoon();
+  }
+
+  @override
+  void dispose() {
+    _cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _cancel() {
+    for (final t in _timers) {
+      t.cancel();
+    }
+    _timers.clear();
+  }
+
+  /// 正しい余白が遅れて届くことがあるので、少し間をおいて何度か測り直す
+  void _measureSoon() {
+    _cancel();
+    for (final ms in const [50, 300, 1000, 3000]) {
+      _timers.add(Timer(Duration(milliseconds: ms), _measure));
+    }
+  }
+
+  void _measure() {
+    if (mounted && measureInsets()) setState(() {});
+  }
+
+  @override
+  void didChangeMetrics() => _measure();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (kIsWeb && state == AppLifecycleState.resumed) _measureSoon();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -461,17 +514,21 @@ class _BottomInset extends StatelessWidget {
     final add = standaloneInsets();
     final top = math.max(mq.viewPadding.top, add.top);
     final bottom = math.max(mq.viewPadding.bottom, add.bottom);
-    if (top == mq.viewPadding.top && bottom == mq.viewPadding.bottom) return child;
+    // 余白が 0 から変わっても画面を作り直さないよう、部品の並びはいつも同じにする
     return MediaQuery(
       data: mq.copyWith(
         padding: mq.padding.copyWith(
-            top: math.max(mq.padding.top, top), bottom: math.max(mq.padding.bottom, bottom)),
+            top: math.max(mq.padding.top, add.top),
+            bottom: math.max(mq.padding.bottom, add.bottom)),
         viewPadding: mq.viewPadding.copyWith(top: top, bottom: bottom),
       ),
       child: Stack(alignment: Alignment.topLeft, children: [
-        Positioned.fill(child: child),
+        Positioned.fill(child: widget.child),
+        // 時計の文字は白なので、後ろを上部バーの色で塗る。
+        // Flutter が自分で余白を取れているとき（add と同じ値のとき）も塗る
         if (add.top > 0)
           Positioned(
+            key: const ValueKey('status-strip'),
             left: 0,
             right: 0,
             top: 0,

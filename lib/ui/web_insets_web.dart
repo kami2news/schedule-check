@@ -40,17 +40,18 @@ double _env(String side) {
   return h.toDouble();
 }
 
-String? _key;
 ({double top, double bottom}) _cached = (top: 0, bottom: 0);
 
-/// ホーム画面アプリで足す安全な余白（上: 時計の帯、下: ホームバー）。
-/// CSS の env(safe-area-inset-*) で測る。下が測れないときは、ホームバーのある iPhone は 20px
-({double top, double bottom}) standaloneInsets() {
-  if (!_standalone) return (top: 0, bottom: 0);
+/// ホーム画面アプリで足す安全な余白（上: 時計の帯、下: ホームバー）。最後に [measureInsets] で測った値
+({double top, double bottom}) standaloneInsets() => _cached;
+
+/// 余白を CSS の env(safe-area-inset-*) で測り直す。値が変わったら true。
+/// iPhone は viewport-fit=cover が効くまで 0 を返すことがあり、画面の大きさが変わらないまま
+/// あとから正しい値になるので、起動の直後に何度か呼ぶ。
+/// 下が測れないときは、ホームバーのある iPhone は 20px
+bool measureInsets() {
+  if (!_standalone) return false;
   try {
-    final key = '${web.window.innerWidth}x${web.window.innerHeight}';
-    if (key == _key) return _cached;
-    _key = key;
     final top = _env('top');
     var bottom = _env('bottom');
     if (bottom <= 0) {
@@ -60,8 +61,11 @@ String? _key;
         bottom = 20;
       }
     }
-    return _cached = (top: top, bottom: bottom);
+    final next = (top: top, bottom: bottom);
+    if (next == _cached) return false;
+    _cached = next;
+    return true;
   } catch (_) {
-    return (top: 0, bottom: 0);
+    return false;
   }
 }

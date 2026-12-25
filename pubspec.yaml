@@ -23,9 +23,10 @@ dependencies:
   fluentui_system_icons: ^1.1.270
   shared_preferences: ^2.2.3
   # オンライン同期とアカウント（Firebase）
-  firebase_core: ^5.1.0
-  firebase_auth: ^7.0.1
-  cloud_firestore: ^7.1.0
+  # core 5.3.0（web 4.3.0）から、読み込みに失敗したら待ち続けずにエラーになる
+  firebase_core: ^5.3.0
+  firebase_auth: ^7.2.0
+  cloud_firestore: ^7.3.0
   url_launcher: ^6.3.0
   # 端末のロック（PIN から作った鍵で暗号化。Web ではブラウザの WebCrypto を使う）
   cryptography: ^2.7.0
