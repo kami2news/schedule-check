@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>プライバシーポリシー｜スケジュール確認アプリ</title>
+<style>body{font-family:"Segoe UI","Yu Gothic UI",system-ui,sans-serif;max-width:760px;margin:0 auto;padding:24px 16px 64px;color:#242424;line-height:1.7;background:#fafafa}h1{font-size:24px;font-weight:600}h2{font-size:18px;font-weight:600;margin-top:28px;border-bottom:1px solid #e0e0e0;padding-bottom:4px}table{border-collapse:collapse;width:100%;font-size:14px;background:#fff}th,td{border:1px solid #e0e0e0;padding:8px;text-align:left;vertical-align:top}th{background:#f0f0f0;font-weight:600}a{color:#0f6cbd}@media(prefers-color-scheme:dark){body{background:#1f1f1f;color:#fff}table{background:#292929}th{background:#333}th,td,h2{border-color:#444}a{color:#479ef5}}</style></head><body><h1>プライバシーポリシー（スケジュール確認アプリ）</h1>
+<p>制定日：2026年12月6日
+改定日：2026年12月10日（Claude との連携を追加）
+運営者：神谷彩月（個人開発）
+お問い合わせ：GitHub Issues（https://github.com/kami2news/schedule-check/issues）</p>
+<p>このアプリ（以下「本アプリ」）が扱う情報と、その使い方を説明します。</p>
+<h2>1. 集める情報</h2>
+<table>
+<thead>
+<tr>
+<th>情報</th>
+<th>いつ</th>
+<th>どこに保存するか</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>予定・タスク・締め切り・カレンダー・メモ・設定</td>
+<td>入力したとき</td>
+<td>ログインしていなければ、お使いの端末の中だけ。ログインしていれば Google の Firebase（Cloud Firestore）</td>
+</tr>
+<tr>
+<td>メールアドレス・表示名・ログイン用の識別子</td>
+<td>Google またはメールアドレスでログインしたとき</td>
+<td>Firebase Authentication</td>
+</tr>
+<tr>
+<td>共有相手のメールアドレス・共有リンク</td>
+<td>予定を共有したとき</td>
+<td>Cloud Firestore</td>
+</tr>
+<tr>
+<td>通知の受け取り先（ブラウザのプッシュ通知の登録情報）と通知の時刻</td>
+<td>「閉じていても届く通知」を有効にしたとき</td>
+<td>Cloud Firestore（通知の送信サーバーが読み取る）</td>
+</tr>
+<tr>
+<td>Claude が読み書きした予定・タスク</td>
+<td>「Claude と連携」で、あなたが Claude にコネクタをつないだとき</td>
+<td>Cloud Firestore。コネクタのサーバーは、あなたのログインのまま読み書きを中継するだけで、予定を保存しません</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>取り込み機能に貼り付けた文章は、端末の中で予定の候補に変えます。文章そのものを外部に送ったり保存したりはしません。</li>
+<li>本アプリには広告も、利用状況の分析ツールも入っていません。</li>
+<li>位置情報・連絡先・写真は集めません。</li>
+</ul>
+<h2>2. 使う目的</h2>
+<ul>
+<li>予定やタスクを表示し、端末間で同期するため</li>
+<li>予定を、あなたが招待した人やリンクを渡した人に見せるため</li>
+<li>指定された時刻に通知を届けるため</li>
+<li>不具合の調査と、お問い合わせへの返答のため</li>
+</ul>
+<p>ほかの目的には使わず、販売もしません。</p>
+<h2>3. 外部のサービス</h2>
+<p>本アプリは次のサービスを使い、各社の方針に従って情報が扱われます。</p>
+<ul>
+<li>Google Firebase（Authentication・Cloud Firestore）：https://firebase.google.com/support/privacy</li>
+<li>Railway（通知を送るサーバーと、Claude 用コネクタのサーバーの実行環境）：https://railway.com/legal/privacy</li>
+<li>Anthropic（Claude。あなたが連携したときだけ、Claude が求めた予定・タスクが渡ります）：https://www.anthropic.com/legal/privacy</li>
+<li>GitHub Pages（Web 版の配信）：https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement</li>
+</ul>
+<h2>4. 第三者への提供</h2>
+<p>法令に基づく場合を除き、あなたの同意なく第三者に提供しません。共有機能で、あなた自身が選んだ相手に予定を見せることや、あなた自身が Claude と連携して予定を渡すことはこれに当たりません。</p>
+<h2>5. 安全のための取り組み</h2>
+<ul>
+<li>Cloud Firestore のルールで、各ユーザーは自分のデータだけを読み書きできるようにしています。</li>
+<li>「ロック」を有効にすると、端末内のデータを PIN から作った鍵で暗号化して保存します。</li>
+</ul>
+<h2>6. 削除</h2>
+<ul>
+<li>ログインなしで使った場合：アプリのデータを消すか、ブラウザのサイトデータを消すと削除されます。</li>
+<li>ログインして使った場合：アカウント画面からサインアウトし、GitHub Issues で削除を依頼してください。アカウントと保存した予定を削除します。</li>
+<li>共有リンクは、共有の画面からいつでも止められます。</li>
+</ul>
+<h2>7. 改定</h2>
+<p>内容を変えるときは、このページを更新し、変更日を記載します。</p></body></html>
