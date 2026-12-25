@@ -62,6 +62,23 @@ void main() {
     expect(find.text('17:00'), findsNWidgets(2)); // 目盛りと、締め切りの時刻
   });
 
+  testWidgets('広い画面: 低い窓でも、1 週間が縦に動かさずに収まる', (tester) async {
+    final store = await _store();
+    for (final size in const [Size(1200, 600), Size(1366, 657), Size(1920, 1000)]) {
+      await _open(tester, store, size);
+      expect(
+          tester
+              .state<ScrollableState>(find
+                  .descendant(of: find.byType(WeekRows), matching: find.byType(Scrollable))
+                  .first)
+              .position
+              .maxScrollExtent,
+          0,
+          reason: '$size');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('広い画面: 予定・空いている所・日付・締め切りを押せる', (tester) async {
     final store = await _store();
     await _open(tester, store, const Size(1366, 800));

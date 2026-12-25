@@ -253,10 +253,10 @@ class _WeekRowsState extends State<WeekRows> {
       final side = c.eventsOn(store, d).where((e) => e.allDay).length +
           c.tasksOn(store, d).length;
       final base = now
-          ? 132.0
+          ? 88.0
           : past
-              ? 70.0
-              : 86.0;
+              ? 56.0
+              : 68.0;
       need.add(math.max(base * scale,
           math.max(16 + lanes * 40 * scale, 16.0 + side * 24 * scale)));
       weight.add(now
