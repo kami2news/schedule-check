@@ -380,6 +380,13 @@ class AppStore extends ChangeNotifier {
   void setUiValue(String key, String value) =>
       _prefs.setString('ui.$key', value);
 
+  /// 予定の画面の形。true なら、時間を横に流す新しい形（KM2 の骨組み・試し）。端末ごとに覚える
+  bool get rowFrame => uiValue('frame') == 'rows';
+  void setRowFrame(bool on) {
+    setUiValue('frame', on ? 'rows' : 'columns');
+    notifyListeners();
+  }
+
   /// 「使い方」の案内を見た（初めての人への帯を閉じる）
   bool get helpSeen => uiValue('help.seen') == '1';
   void markHelpSeen() {

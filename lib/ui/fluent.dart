@@ -669,7 +669,8 @@ class FlBottomNav extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: SizedBox(
-            height: 56,
+            // 文字を大きくしている人には、そのぶん高くする
+            height: math.max(56, 32 + MediaQuery.textScalerOf(context).scale(16)),
             child: Row(
               children: [
                 for (var i = 0; i < items.length; i++)

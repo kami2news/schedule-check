@@ -29,10 +29,13 @@ extension TodoListX on TodoList {
 }
 
 class TodoPanel extends StatefulWidget {
-  const TodoPanel({super.key, this.trailing});
+  const TodoPanel({super.key, this.trailing, this.title = true});
 
   /// 見出しの右端に置くもの（狭い画面ではテーマ切り替え）
   final Widget? trailing;
+
+  /// 見出しを出すか（外枠の上の行に題名があるときは出さない）
+  final bool title;
 
   @override
   State<TodoPanel> createState() => _TodoPanelState();
@@ -123,7 +126,7 @@ class _TodoPanelState extends State<TodoPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
+        if (!widget.title) SizedBox(height: 8) else Padding(
           padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
           child: Row(
             children: [

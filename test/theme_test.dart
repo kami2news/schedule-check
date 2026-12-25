@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:schedule_check/store.dart';
 import 'package:schedule_check/ui/fluent.dart';
 import 'package:schedule_check/ui/fluent_extras.dart';
+import 'package:schedule_check/ui/week_rows.dart' show dueInk;
 import 'package:shared_preferences/shared_preferences.dart';
 
 double _contrast(Color a, Color b) {
@@ -97,5 +98,24 @@ void main() {
     expect(store.syncedSettings['systemLightGray'], isTrue);
     store.setThemeMode('gray');
     expect(store.themeMode, 'gray');
+  });
+
+  test('時間を横に流す形: 目盛り・締め切り・今日の段の文字も 4.5:1 以上', () {
+    for (final p in [FlPalette.light, FlPalette.soft, FlPalette.gray, FlPalette.dark]) {
+      final today = Color.alphaBlend(p.brandTint.withValues(alpha: 0.5), p.bg1);
+      for (final (name, fg, bg) in [
+        ('目盛り', p.fg3, p.side),
+        ('右の欄の時刻', dueInk(p), p.side),
+        ('右の欄の題名', p.fg1, p.side),
+        ('スマホの締め切りの時刻', dueInk(p), p.bg1),
+        ('今日の段の締め切りの時刻', dueInk(p), today),
+        ('今日の段の薄い文字', p.fg3, today),
+        ('今いる所', p.brandFg, p.bg1),
+        ('今日の日付', const Color(0xFFFFFFFF), p.brand),
+      ]) {
+        expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5),
+            reason: '$name（${p.brightness.name}${p.isGray ? '・グレー' : ''}）');
+      }
+    }
   });
 }

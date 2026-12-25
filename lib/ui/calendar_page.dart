@@ -18,16 +18,21 @@ import 'sticky_layer.dart';
 import 'sidebar.dart';
 import 'month_view.dart';
 import 'time_grid.dart';
+import 'week_rows.dart';
 
 /// カレンダー本体（ヘッダー + 日/週/月ビュー）
 ///
 /// [compact] が true のときは狭い画面向けに、タイトルをタップすると
 /// ミニカレンダーを開閉できるようにする。
 class CalendarPage extends StatefulWidget {
-  const CalendarPage({super.key, required this.controller, this.compact = false});
+  const CalendarPage(
+      {super.key, required this.controller, this.compact = false, this.header = true});
 
   final CalendarController controller;
   final bool compact;
+
+  /// 見出しの行を出すか（時間を横に流す形の広い画面では、外枠の上の行が受け持つ）
+  final bool header;
 
   @override
   State<CalendarPage> createState() => _CalendarPageState();
@@ -36,7 +41,6 @@ class CalendarPage extends StatefulWidget {
 class _CalendarPageState extends State<CalendarPage> {
   bool _showMini = false;
 
-  /// Outlook と同じ「週 ▾」形式の表示切り替えメニュー。日表示は 1〜7 日を選べる
   /// 今の表示に今日が入っているか（狭い画面で「今日」ボタンを出すかどうか）
   bool _showsToday(CalendarController c) {
     final today = dateOnly(DateTime.now());
@@ -49,64 +53,6 @@ class _CalendarPageState extends State<CalendarPage> {
       case CalView.month:
         return today.year == sel.year && today.month == sel.month;
     }
-  }
-
-  Widget _viewMenu(CalendarController c, {bool compact = false}) {
-    Widget item(String label, bool on) => Row(
-          children: [
-            SizedBox(
-              width: 20,
-              child: on ? FlIcon(FluentIcons.checkmark_24_regular, size: 16) : null,
-            ),
-            SizedBox(width: 8),
-            Text(label),
-          ],
-        );
-    final current = c.view == CalView.day ? 'd${c.dayCount}' : c.view.name;
-    return PopupMenuButton<String>(
-      tooltip: '表示形式',
-      position: PopupMenuPosition.under,
-      initialValue: current,
-      onSelected: (v) {
-        if (v.startsWith('d')) {
-          c.setDayCount(int.parse(v.substring(1)));
-        } else {
-          c.setView(CalView.values.byName(v));
-        }
-      },
-      itemBuilder: (context) => [
-        for (var n = 1; n <= 7; n++)
-          PopupMenuItem<String>(
-            value: 'd$n',
-            height: Fl.target,
-            child: item(n == 1 ? '日' : '$n日', current == 'd$n'),
-          ),
-        PopupMenuDivider(height: 8),
-        for (final v in [CalView.week, CalView.month])
-          PopupMenuItem<String>(
-            value: v.name,
-            height: Fl.target,
-            child: item(v.label, current == v.name),
-          ),
-      ],
-      child: Container(
-        height: Fl.target,
-        padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
-        decoration: BoxDecoration(
-          color: Fl.bg1,
-          border: Border.all(color: Fl.stroke1),
-          borderRadius: BorderRadius.circular(Fl.r4),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(c.viewLabel, style: FlText.body1Strong),
-            SizedBox(width: 6),
-            FlIcon(FluentIcons.chevron_down_24_regular, size: 14),
-          ],
-        ),
-      ),
-    );
   }
 
   /// 狭い画面では年を省いた短い見出しにする（今年以外は年も付ける）
@@ -212,7 +158,7 @@ class _CalendarPageState extends State<CalendarPage> {
           if (compact) ...[
             // 表示形式（日・2日…7日・週・月）は見出しの行のプルダウンで選ぶ
             SizedBox(width: 6),
-            _viewMenu(c, compact: true),
+            viewMenu(c, compact: true),
             SizedBox(width: 4),
             // 「今日」は今日から離れたときだけ（狭い画面の見出しは 日付▼・…・＋ を基本にする）
             if (!_showsToday(c)) todayButton,
@@ -225,7 +171,7 @@ class _CalendarPageState extends State<CalendarPage> {
           ],
           if (!compact) ...[
             SizedBox(width: 8),
-            _viewMenu(c),
+            viewMenu(c),
           ],
           if (compact)
             PopupMenuButton<String>(
@@ -335,6 +281,7 @@ class _CalendarPageState extends State<CalendarPage> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    final rows = StoreScope.of(context).rowFrame;
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
@@ -347,6 +294,12 @@ class _CalendarPageState extends State<CalendarPage> {
               days: c.dayViewDays,
               continuous: true,
             );
+            break;
+          case CalView.week when rows:
+            // 時間を横に流す形（KM2 の骨組み）
+            body = widget.compact
+                ? WeekList(key: ValueKey('week-list'), controller: c)
+                : WeekRows(key: ValueKey('week-rows'), controller: c);
             break;
           case CalView.week:
             final start = startOfWeek(c.selected);
@@ -364,10 +317,10 @@ class _CalendarPageState extends State<CalendarPage> {
         }
         return Column(
           children: [
-            _header(context, c),
+            if (widget.header) _header(context, c),
             // ほかの人の予定を仮に置いて比べているとき
             CompareBanner(),
-            Divider(height: 1),
+            if (widget.header) Divider(height: 1),
             // スクロールは連続して流れ、スライドはページごとに切り替わる（各表示の中で処理）
             // 付箋（予定のメモ）はカレンダーの上に重ねる
             Expanded(
@@ -423,4 +376,64 @@ class _CalendarPageState extends State<CalendarPage> {
       },
     );
   }
+}
+
+/// Outlook と同じ「週 ▾」形式の表示切り替えメニュー。日表示は 1〜7 日を選べる。
+/// [plain] は枠を付けない（横に流す形の見出し）
+Widget viewMenu(CalendarController c, {bool compact = false, bool plain = false}) {
+  Widget item(String label, bool on) => Row(
+        children: [
+          SizedBox(
+            width: 20,
+            child: on ? FlIcon(FluentIcons.checkmark_24_regular, size: 16) : null,
+          ),
+          SizedBox(width: 8),
+          Text(label),
+        ],
+      );
+  final current = c.view == CalView.day ? 'd${c.dayCount}' : c.view.name;
+  return PopupMenuButton<String>(
+    tooltip: '表示形式',
+    position: PopupMenuPosition.under,
+    initialValue: current,
+    onSelected: (v) {
+      if (v.startsWith('d')) {
+        c.setDayCount(int.parse(v.substring(1)));
+      } else {
+        c.setView(CalView.values.byName(v));
+      }
+    },
+    itemBuilder: (context) => [
+      for (var n = 1; n <= 7; n++)
+        PopupMenuItem<String>(
+          value: 'd$n',
+          height: Fl.target,
+          child: item(n == 1 ? '日' : '$n日', current == 'd$n'),
+        ),
+      PopupMenuDivider(height: 8),
+      for (final v in [CalView.week, CalView.month])
+        PopupMenuItem<String>(
+          value: v.name,
+          height: Fl.target,
+          child: item(v.label, current == v.name),
+        ),
+    ],
+    child: Container(
+      height: Fl.target,
+      padding: EdgeInsets.symmetric(horizontal: plain ? 8 : compact ? 10 : 12),
+      decoration: BoxDecoration(
+        color: plain ? null : Fl.bg1,
+        border: plain ? null : Border.all(color: Fl.stroke1),
+        borderRadius: BorderRadius.circular(Fl.r4),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(c.viewLabel, style: FlText.body1Strong),
+          SizedBox(width: 6),
+          FlIcon(FluentIcons.chevron_down_24_regular, size: 14),
+        ],
+      ),
+    ),
+  );
 }

@@ -12,6 +12,7 @@ import '../store.dart';
 import 'controller.dart';
 import 'edit_pages.dart';
 import 'event_peek.dart';
+import 'event_text.dart';
 import 'fluent.dart';
 import 'fluent_extras.dart';
 import 'layout.dart';
@@ -48,6 +49,14 @@ class _Placed {
   /// 表示上の終了（短い予定も30分ぶんの高さを確保）
   int get end => math.min(math.max(slice.end, slice.start + 30), 24 * 60);
 }
+
+/// 1 日の中で重なる予定の割り当て（横に流す形でも同じ計算を使う）
+typedef DayPlace = ({Event event, EventSlice slice, int lane, int lanes});
+
+List<DayPlace> layoutDay(List<Event> events, DateTime day) => [
+      for (final p in _layoutDay(events, day))
+        (event: p.event, slice: p.slice, lane: p.col, lanes: p.cols)
+    ];
 
 /// 重なる予定を横に並べるための列割り当て
 List<_Placed> _layoutDay(List<Event> events, DateTime day) {
@@ -742,7 +751,7 @@ class _TimeGridState extends State<TimeGrid>
     // 終わった予定は、色合いを残したまま淡くする
     final past = eventEnded(e, day, DateTime.now());
     final base = StoreScope.read(context).colorOf(e), accent = past ? Fl.faded(base) : base;
-    final sub = _subLines(context, e, w - 14, lines);
+    final sub = eventSubLines(context, e, w - 14, lines);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -797,29 +806,6 @@ class _TimeGridState extends State<TimeGrid>
         ),
       ),
     ));
-  }
-
-  double _textW(BuildContext context, String s, TextStyle style) {
-    final p = TextPainter(
-        text: TextSpan(text: s, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: MediaQuery.textScalerOf(context))
-      ..layout();
-    final w = p.width;
-    p.dispose();
-    return w;
-  }
-
-  /// 題名の下に出す行。時刻と場所は、入るなら 1 行、入らなければ分けて、時刻が途中で切れないようにする。
-  /// [w] は文字の入る幅、[lines] は箱に入る行数（題名を含む）
-  List<String> _subLines(BuildContext context, Event e, double w, int lines) {
-    if (lines <= 1) return const [];
-    bool fits(String s, [TextStyle? style]) => _textW(context, s, style ?? FlText.caption1) <= w;
-    if (e.place.isNotEmpty && fits('${e.timeLabel}  ${e.place}')) return ['${e.timeLabel}  ${e.place}'];
-    // 予定が重なって細いときは、始まりの時刻だけ
-    final time = fits(e.timeLabel) || e.startMin == null ? e.timeLabel : fmtMin(e.startMin!);
-    final title = fits(e.title, FlText.caption1Strong) ? 1 : 2;
-    return [time, if (e.place.isNotEmpty && lines - title >= 2) e.place];
   }
 
   /// 札（高さ約17px）が重ならないよう、前の札にかかる分だけ下にずらす。(タスク, 札をずらす量)

@@ -26,6 +26,7 @@ import 'ui/import_page.dart';
 import 'ui/layout.dart';
 import 'ui/page_color.dart';
 import 'ui/page_reload.dart';
+import 'ui/rows_shell.dart';
 import 'ui/sharing_page.dart';
 import 'ui/sidebar.dart';
 import 'ui/swipe_guard.dart';
@@ -303,7 +304,16 @@ class _HomeShellState extends State<HomeShell> {
         store.setUiValue('dayCount', '$lastCount');
       }
     });
+    _rows = store.rowFrame;
     _tab = (int.tryParse(store.uiValue('tab') ?? '') ?? 0).clamp(0, 1);
+  }
+
+  bool _rows = false;
+
+  void _go(int i) {
+    setState(() => _tab = i);
+    // 次に開いたときは、予定か To Do から始める
+    if (i <= 1) StoreScope.read(context).setUiValue('tab', '$i');
   }
 
   @override
@@ -318,10 +328,23 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final cal = _cal!;
     final wide = isWide(context);
+    final rows = StoreScope.of(context).rowFrame;
+    if (rows != _rows) {
+      _rows = rows;
+      // 形を変えたら、違いの出る週の画面を見せる
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) cal.setView(CalView.week);
+      });
+    }
+    if (wide && rows) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => setPageColor(Fl.side));
+      return RowsShell(controller: cal, tab: _tab, onTab: _go);
+    }
+    final tab = math.min(_tab, 1);
     // ステータスバー（時計・電池の帯）の後ろの色を、画面のいちばん上の色にそろえる
     final top = wide || standaloneInsets().top > 0
         ? Fl.topBar
-        : (_tab == 1 ? Fl.sidePane : Fl.wall);
+        : (tab == 1 ? Fl.sidePane : Fl.wall);
     WidgetsBinding.instance.addPostFrameCallback((_) => setPageColor(top));
 
     if (wide) {
@@ -393,7 +416,7 @@ class _HomeShellState extends State<HomeShell> {
           FirstRunBanner(),
           Expanded(child: Stack(children: [
           Positioned.fill(child: IndexedStack(
-          index: _tab,
+          index: tab,
           children: [
             CalendarPage(controller: cal, compact: true),
             // アカウント・テーマ・設定はカレンダーの見出しの「…」にまとめる（To Do の見出しは To Do の操作だけ）
@@ -407,11 +430,8 @@ class _HomeShellState extends State<HomeShell> {
       // タスクの追加は To Do の入力欄（「詳しく入力」）から
       bottomNavigationBar: FlBottomNav(
         items: _navItems,
-        index: _tab,
-        onChanged: (i) {
-          setState(() => _tab = i);
-          StoreScope.read(context).setUiValue('tab', '$i');
-        },
+        index: tab,
+        onChanged: _go,
       ),
     );
   }

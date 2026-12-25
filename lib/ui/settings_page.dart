@@ -154,6 +154,16 @@ class SettingsPage extends StatelessWidget {
             )),
           ),
           Km1SettingRow(
+            title: '週の見せ方',
+            description: '「横」は 1 日を 1 段にし、時間を左から右へ並べます（試し）。',
+            control: ctl(FlDropdown<bool>(
+              items: const [false, true],
+              value: store.rowFrame,
+              labelOf: (v) => v ? '横（時間が横に進む）' : '縦（時間が下に進む）',
+              onChanged: store.setRowFrame,
+            )),
+          ),
+          Km1SettingRow(
             title: '土日を色分けする',
             description: '土曜は青、日曜は赤で表示します。',
             switchValue: store.weekendColors,
