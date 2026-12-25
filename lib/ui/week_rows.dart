@@ -15,7 +15,7 @@ import 'fluent.dart';
 import 'fluent_extras.dart';
 import 'time_grid.dart' show DayPlace, layoutDay;
 
-// 時間を横に流す週の表（KM2 の骨組み）。1 日が 1 段で、時間は左から右へ進む。
+// 時間を横に流す週の表。1 日が 1 段で、時間は左から右へ進む。
 // 広い画面は [WeekRows]、狭い画面は [WeekList]。
 
 /// 締め切りの時刻の色。灰色の右の欄の上でも読めるように、明るいテーマでは少し濃くする

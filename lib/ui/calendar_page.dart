@@ -296,7 +296,7 @@ class _CalendarPageState extends State<CalendarPage> {
             );
             break;
           case CalView.week when rows:
-            // 時間を横に流す形（KM2 の骨組み）
+            // 時間を横に流す形
             body = widget.compact
                 ? WeekList(key: ValueKey('week-list'), controller: c)
                 : WeekRows(key: ValueKey('week-rows'), controller: c);

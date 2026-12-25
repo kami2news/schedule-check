@@ -19,7 +19,7 @@ import 'sticky_layer.dart';
 import 'todo_panel.dart';
 import 'update_banner.dart';
 
-/// 広い画面の外枠（KM2 の骨組み）。脇の列を置かず、主役が全幅を使う。
+/// 広い画面の外枠。脇の列を置かず、主役が全幅を使う。
 /// 上の行は 1 本だけで、左が「いつを見ているか」、右が「どこへ行くか・何をするか」。
 /// 月の表とカレンダーの一覧は、日付を押したときだけ出す
 class RowsShell extends StatefulWidget {
