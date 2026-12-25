@@ -22,8 +22,10 @@
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
-  <!-- ページを時計の帯の下まで広げ、安全な余白はアプリ側で取る（lib/ui/web_insets_web.dart） -->
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <!-- 時計の帯は iPhone に任せる。black-translucent にすると、iOS 26 以降は帯の下 40pt ほどまで
+       ぼかしがかかり、上のボタンがにじむ。帯の色は lib/ui/page_color_web.dart の細い帯で決める。
+       この設定はホーム画面に追加した時点のものが使われる -->
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="スケジュール確認">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
